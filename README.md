@@ -5,6 +5,13 @@
 
 成品：`dist/RenPy本地素材分析器.html`（约 50 KB，单文件，含全部代码）。
 
+## 下载
+
+- 直接下：<https://github.com/EricScottLin/renpy-local-analyzer/releases/download/v1.0.0/renpy-local-analyzer.html>
+- 或者仓库里的 `dist/RenPy本地素材分析器.html`（同一个文件）
+
+下载后双击，用 Chrome / Edge 打开，不需要安装任何东西。
+
 ## 用法
 
 1. 双击 HTML 文件，用 Chrome / Edge 打开
@@ -67,6 +74,17 @@ test/              node 单元测试（pickle / rpa / pipeline）与浏览器端
 cd test && node test_core.js && node test_pipeline.js
 python3 test/browser_test.py      # 需要 playwright + chromium
 ```
+
+## 与已有项目的区别
+
+| 项目 | 形态 | 说明 |
+|---|---|---|
+| [DinakiS/renpy-resources-viewer](https://github.com/DinakiS/renpy-resources-viewer) | Python 桌面程序 | 2018 年后未更新，需装 Python |
+| [mortael/renpy-toolkit](https://github.com/mortael/renpy-toolkit) | 浏览器端工具 | 2026 年仍在维护，功能面更广 |
+| 本项目 | 单文件网页 | 零依赖、双击即用；重点在「按角色聚合」——角色页直接给出该角色的立绘、相关 CG 和全部台词 |
+
+三者的实现互不派生。本项目从 Ren'Py 官方 `renpy/loader.py`、`renpy/ast.py`
+的公开格式规范出发独立实现，代码为 MIT 许可。
 
 ## 边界
 
