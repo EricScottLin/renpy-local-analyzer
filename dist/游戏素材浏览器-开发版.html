@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>游戏素材浏览器</title>
+<style>
+:root{--bg:#12141a;--panel:#191c23;--line:#272c38;--fg:#e7eaf1;--dim:#8b93a7;--acc:#6ea8fe;--warn:#ff8f7a}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHei",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+#title{font-weight:700;white-space:nowrap}
+#stat{color:var(--dim);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#reset{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+.hbtn{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.hbtn:hover{border-color:var(--acc)}
+.flag{background:transparent;border:0;color:#3d4453;cursor:pointer;font-size:13px;padding:0 2px}
+.flag.on{color:#ffc94d}
+#modal{position:fixed;inset:0;background:rgba(6,7,10,.85);display:flex;align-items:center;justify-content:center;z-index:70;padding:30px}
+#modal .mbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:900px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden}
+#modal .mhead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#modal .mhead b{flex:1}
+#modal .mbody{overflow:auto;padding:12px 14px}
+#modal pre{background:#0d0f14;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:40vh;overflow:auto}
+#modal .mbtns{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+#games{display:flex;align-items:flex-end;gap:4px;padding:8px 12px 0;overflow-x:auto;border-bottom:1px solid var(--line);background:#101319}
+.gtab{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;cursor:pointer;color:var(--dim);white-space:nowrap;font-size:12.5px;max-width:240px}
+.gtab:hover{color:var(--fg)}
+.gtab.on{background:var(--bg);color:var(--fg)}
+.gtab .gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+.gtab .gcount{font-size:10.5px;color:var(--dim)}
+.gtab .x{opacity:.45;padding:0 2px}
+.gtab .x:hover{opacity:1;color:var(--warn)}
+#addgame{background:#20242e;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+#addgame:hover{border-color:var(--acc)}
+#drophint{position:fixed;inset:0;background:rgba(8,12,20,.72);display:flex;align-items:center;justify-content:center;color:#cfe0ff;font-size:18px;z-index:60;pointer-events:none}
+#tabs{display:flex;gap:6px;padding:8px 18px 0;border-bottom:1px solid var(--line)}
+#tabs button{background:transparent;color:var(--dim);border:1px solid transparent;border-radius:8px 8px 0 0;padding:6px 18px;cursor:pointer}
+#tabs button.on{background:var(--bg);color:var(--fg);border-color:var(--line);border-bottom-color:var(--bg)}
+#drop{flex:1;display:flex;align-items:center;justify-content:center;padding:30px}
+#drop.over .card{border-color:var(--acc);background:#1b2230}
+#drop .card{width:min(600px,92vw);border:2px dashed var(--line);border-radius:16px;padding:40px 32px;text-align:center;background:#161a22}
+#drop h1{margin:0 0 14px;font-size:20px}
+#drop p{color:var(--dim);margin:10px 0 0;font-size:12px}
+#pick,#pick-file{background:var(--acc);color:#0b1020;border:0;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;margin:0 4px}
+#pick-file{background:#242a36;color:var(--fg);border:1px solid var(--line);font-weight:400}
+#err{margin:0;padding:10px 18px;background:#3a2020;color:var(--warn);border-bottom:1px solid #5a2c2c;font-size:13px}
+#loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#progbar{width:min(520px,80vw);height:8px;background:#242a36;border-radius:6px;overflow:hidden}
+#progbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#stage{color:var(--dim);font-size:13px}
+#view{flex:1;overflow:hidden;min-height:0}
+/* 浏览页 */
+.browse{display:flex;height:100%;min-height:0}
+.side{width:300px;flex:0 0 300px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.chips{padding:8px 8px 4px;margin:0}
+.chiphdr{color:var(--dim);font-size:11px;margin:6px 2px 4px}
+.chiprow{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto}
+.chip{background:#20242e;color:#cdd4e3;border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;text-align:left}
+.chip.on{background:var(--acc);color:#0b1020;border-color:var(--acc);font-weight:700}
+.search{margin:6px 8px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:#14171d;color:var(--fg);outline:none;font-size:12.5px}
+.search:focus{border-color:var(--acc)}
+.list{flex:1;overflow:auto;padding-bottom:20px}
+.item{display:flex;align-items:center;gap:8px;padding:5px 8px;cursor:pointer;border-left:3px solid transparent}
+.item:hover{background:#1f242e}
+.item.on{background:#252c3a;border-left-color:var(--acc)}
+.mini{width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;background:#0d0f14;border-radius:4px;overflow:hidden}
+.mini img{width:100%;height:100%;object-fit:cover}
+.iname{flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfd6e4}
+.isize{color:var(--dim);font-size:11px;white-space:nowrap}
+.pane{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.toolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tinfo{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12.5px}
+.tinfo b{color:#e7eaf1}
+.idx{color:var(--dim);font-size:12px;white-space:nowrap}
+.btn{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--acc)}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:14px;min-height:0;background:#0e1015}
+.stage img,.stage video{max-width:100%;max-height:100%;object-fit:contain}
+.stage audio{width:min(560px,90%)}
+.stage pre{width:100%;height:100%;margin:0;overflow:auto;padding:14px;background:#0d0f14;border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-all}
+.stage .ph{color:#5b6376;font-size:13px}
+.hint{color:var(--dim);font-size:11.5px;padding:6px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.nope{text-align:center;color:#c3cadb;display:flex;flex-direction:column;gap:10px;align-items:center}
+.nope code{font-size:11px;color:var(--dim);background:#0d0f14;padding:8px 12px;border-radius:6px}
+.note{margin:16px 12px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:#171b24;color:#c2c9d8}
+.tag{display:inline-block;font-size:10.5px;padding:1px 4px;border-radius:4px;background:#252b37;color:#9aa4b8}
+.tag.image{background:#1e3a2a;color:#8fe0a8}
+.tag.video{background:#3a2a1e;color:#ffc08f}
+.tag.audio{background:#2a2038;color:#c8a8ff}
+.tag.text{background:#1e2f3a;color:#8fd0ff}
+.tag.script{background:#332a1e;color:#ffd88f}
+.tag.archive{background:#3a1e26;color:#ff9fb4}
+/* 剧情页 */
+.view{height:100%;overflow:auto;padding:14px 20px 60px}
+.story{max-width:980px}
+.story .label{margin:22px 0 8px;padding-left:10px;border-left:3px solid var(--acc);color:#c8d0e2;font-size:13px}
+.line{display:flex;gap:12px;padding:4px 8px;border-radius:6px}
+.line:hover{background:#181c25}
+.who{flex:0 0 104px;color:var(--acc);font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who.narr{color:var(--dim);font-weight:400}
+.more{margin:14px 0;background:#232936;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 18px;cursor:pointer}
+.dim{color:var(--dim)}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header id="bar">
+  <div id="title">游戏素材浏览器</div>
+  <div id="stat">把游戏文件夹拖进来</div>
+  <button id="copy" class="hbtn" hidden>复制列表</button>
+  <button id="export" class="hbtn" hidden>导出清单</button>
+  <button id="devbtn" class="hbtn" hidden>开发信息</button>
+</header>
+
+<div id="err" hidden></div>
+
+<div id="drop">
+  <div class="card">
+    <h1>把游戏文件夹拖到这里</h1>
+    <p><button id="pick">选择文件夹</button><button id="pick-file">选择文件</button></p>
+    <p>选包含 game 子目录的那一层</p>
+  </div>
+</div>
+
+<div id="loading" hidden>
+  <div id="progbar"><i></i></div>
+  <div id="stage">准备中…</div>
+</div>
+
+<div id="games" hidden></div>
+
+<div id="drophint" hidden>松开鼠标，把游戏添加到新标签页</div>
+
+<nav id="tabs" hidden>
+  <button data-t="browse" class="on">浏览</button>
+  <button data-t="story">剧情</button>
+</nav>
+
+<main id="view" hidden></main>
+
+<div id="modal" hidden></div>
+
+<script>window.__BUILD__={version:'1.3.0',mode:'dev',time:'2026-12-31 15:46'};</script>
+<script>
+/* core.js —— Ren'Py 归档与脚本解析（纯浏览器端，无依赖）
+ * Pickle 虚拟机 + .rpa 读取 + .rpyc/.rpy 剧情角色分析
+ */
+(function (g) {
+  'use strict';
+
+  const utf8 = new TextDecoder('utf-8');
+  const latin1 = new TextDecoder('latin1');
+
+  /* ============================ Pickle ============================ */
+  const MARK = { __mark__: true };
+
+  function Stub(cls, args) {
+    this.__stub__ = true;
+    this.__class__ = cls || '?';
+    this.args = args || [];
+    this.state = null;
+  }
+
+  function mapToObj(m) {
+    const o = {};
+    for (const [k, v] of m) o[String(k)] = v;
+    return o;
+  }
+
+  function toPlain(v, seen) {
+    if (v === null || typeof v !== 'object') return v;
+    if (v instanceof Uint8Array) return v;
+    seen = seen || new WeakSet();
+    if (seen.has(v)) return null;
+    seen.add(v);
+    if (Array.isArray(v)) return v.map((x) => toPlain(x, seen));
+    if (v instanceof Map) {
+      const o = {};
+      for (const [k, val] of v) o[String(k)] = toPlain(val, seen);
+      return o;
+    }
+    if (v.__stub__) {
+      const o = { __class__: v.__class__ };
+      let st = v.state;
+      if (Array.isArray(st) && st.length === 2) {
+        const a = st[0] instanceof Map ? mapToObj(st[0]) : st[0];
+        const b = st[1] instanceof Map ? mapToObj(st[1]) : st[1];
+        st = Object.assign({}, a || {}, b || {});
+      } else if (st instanceof Map) {
+        st = mapToObj(st);
+      }
+      if (st && typeof st === 'object') {
+        for (const k of Object.keys(st)) {
+          if (k === 'next' || k === '__dict__') continue;
+          o[k] = toPlain(st[k], seen);
+        }
+      }
+      if (v.args && v.args.length) {
+        if (v.args.length === 1 && typeof v.args[0] === 'string') o.value = v.args[0];
+        else o.args = toPlain(v.args, seen);
+      }
+      return o;
+    }
+    return v;
+  }
+
+  class Unpickler {
+    constructor(buf) {
+      this.b = buf;
+      this.v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      this.p = 0;
+      this.stack = [];
+      this.memo = new Map();
+    }
+    byte() { const x = this.b[this.p]; this.p += 1; return x; }
+    u16() { const x = this.v.getUint16(this.p, true); this.p += 2; return x; }
+    u32() { const x = this.v.getUint32(this.p, true); this.p += 4; return x; }
+    i32() { const x = this.v.getInt32(this.p, true); this.p += 4; return x; }
+    f64() { const x = this.v.getFloat64(this.p, false); this.p += 8; return x; }
+    bytes(n) { const s = this.b.subarray(this.p, this.p + n); this.p += n; return s; }
+    str(n) { return utf8.decode(this.bytes(n)); }
+    line() {
+      const s = this.p;
+      while (this.p < this.b.length && this.b[this.p] !== 10) this.p += 1;
+      const t = utf8.decode(this.b.subarray(s, this.p));
+      this.p += 1;
+      return t;
+    }
+    push(x) { this.stack.push(x); }
+    pop() { return this.stack.pop(); }
+    top() { return this.stack[this.stack.length - 1]; }
+    popMark() {
+      const out = [];
+      for (;;) {
+        if (!this.stack.length) throw new Error('pickle: 标记不匹配');
+        const x = this.stack.pop();
+        if (x === MARK) return out.reverse();
+        out.push(x);
+      }
+    }
+    longN(n) {
+      let val = 0;
+      for (let i = n - 1; i >= 0; i -= 1) val = val * 256 + this.b[this.p + i];
+      this.p += n;
+      if (n && this.b[this.p - 1] & 0x80) val -= Math.pow(256, n);
+      return val;
+    }
+    call(fn, args, kw) {
+      const name = fn && fn.__global__;
+      const list = args || [];
+      if (name) {
+        if (/(^|\.)set$/.test(name)) return new Set(list[0] || []);
+        if (/(^|\.)frozenset$/.test(name)) return new Set(list[0] || []);
+        if (/OrderedDict$/.test(name)) return new Map(list[0] || []);
+        if (/_reconstructor$/.test(name)) {
+          const base = list[1] && list[1].__global__;
+          if (list.length >= 3 && /(^|\.)(str|unicode)$/.test(base || '') && typeof list[2] === 'string') return list[2];
+          if (list.length >= 3 && /(^|\.)(int|long|float)$/.test(base || '') && typeof list[2] === 'number') return list[2];
+          return new Stub(list[0] && list[0].__global__, []);
+        }
+        if (/_codecs\.encode$/.test(name)) return list[0];
+        if (/(^|\.)dict$/.test(name)) return new Map(list[0] || []);
+        if (/(^|\.)list$/.test(name)) return (list[0] || []).slice();
+        if (/(^|\.)tuple$/.test(name)) return (list[0] || []).slice();
+        return new Stub(name, list);
+      }
+      if (fn instanceof Stub) return new Stub(fn.__class__, list);
+      return new Stub('?', list);
+    }
+    load() {
+      const b = this.b;
+      for (;;) {
+        if (this.p >= b.length) throw new Error('pickle: 数据提前结束');
+        const op = this.byte();
+        switch (op) {
+          case 0x80: this.p += 1; break;                       // PROTO
+          case 0x95: this.p += 8; break;                       // FRAME
+          case 0x2e: return toPlain(this.top());               // STOP
+          case 0x28: this.push(MARK); break;                   // MARK
+          case 0x30: this.pop(); break;                        // POP
+          case 0x31: this.popMark(); break;                    // POP_MARK
+          case 0x32: this.push(this.top()); break;             // DUP
+          case 0x4e: this.push(null); break;                   // NONE
+          case 0x88: this.push(true); break;                   // NEWTRUE
+          case 0x89: this.push(false); break;                  // NEWFALSE
+          case 0x4a: this.push(this.i32()); break;             // BININT
+          case 0x4b: this.push(this.byte()); break;            // BININT1
+          case 0x4d: this.push(this.u16()); break;             // BININT2
+          case 0x49: this.push(parseInt(this.line(), 10)); break;
+          case 0x4c: this.push(parseInt(this.line().replace(/L$/, ''), 10)); break;
+          case 0x46: this.push(parseFloat(this.line())); break;
+          case 0x47: this.push(this.f64()); break;
+          case 0x8a: this.push(this.longN(this.byte())); break;               // LONG1
+          case 0x8b: { const n = this.i32(); this.push(this.longN(n)); break; } // LONG4
+          case 0x54: this.push(latin1.decode(this.bytes(this.u32()))); break; // BINSTRING
+          case 0x55: this.push(latin1.decode(this.bytes(this.byte()))); break; // SHORT_BINSTRING
+          case 0x58: this.push(this.str(this.u32())); break;                  // BINUNICODE
+          case 0x8c: this.push(this.str(this.byte())); break;                 // SHORT_BINUNICODE
+          case 0x8d: this.push(this.str(Number(this.v.getBigUint64(this.p, true)))); this.p += 8; break;
+          case 0x42: this.push(this.bytes(this.u32())); break;                // BINBYTES
+          case 0x43: this.push(this.bytes(this.byte())); break;               // SHORT_BINBYTES
+          case 0x53: {                                                       // STRING
+            const s = this.line().trim();
+            this.push(s.replace(/^['"]|['"]$/g, ''));
+            break;
+          }
+          case 0x29: this.push([]); break;                                    // EMPTY_TUPLE
+          case 0x74: this.push(this.popMark()); break;                        // TUPLE
+          case 0x85: { const a = this.pop(); this.push([a]); break; }         // TUPLE1
+          case 0x86: { const a = this.pop(); const c = this.pop(); this.push([c, a]); break; }
+          case 0x87: { const a = this.pop(); const c = this.pop(); const d = this.pop(); this.push([d, c, a]); break; }
+          case 0x5d: this.push([]); break;                                    // EMPTY_LIST
+          case 0x6c: this.push(this.popMark()); break;                        // LIST
+          case 0x61: { const v = this.pop(); this.top().push(v); break; }     // APPEND
+          case 0x65: { const vs = this.popMark(); const l = this.top(); vs.forEach((x) => l.push(x)); break; }
+          case 0x7d: this.push(new Map()); break;                             // EMPTY_DICT
+          case 0x64: { const kv = this.popMark(); const m = new Map();
+            for (let i = 0; i < kv.length; i += 2) m.set(kv[i], kv[i + 1]);
+            this.push(m); break; }
+          case 0x73: { const val = this.pop(); const k = this.pop(); this.top().set(k, val); break; }
+          case 0x75: { const kv = this.popMark(); const m = this.top();
+            for (let i = 0; i < kv.length; i += 2) m.set(kv[i], kv[i + 1]);
+            break; }
+          case 0x8f: this.push(new Set()); break;                             // EMPTY_SET
+          case 0x90: { const vs = this.popMark(); const s = this.top(); vs.forEach((x) => s.add(x)); break; }
+          case 0x91: { const vs = this.popMark(); this.push(new Set(vs)); break; }
+          case 0x67: this.push(this.memo.get(parseInt(this.line(), 10))); break;
+          case 0x68: this.push(this.memo.get(this.byte())); break;
+          case 0x6a: this.push(this.memo.get(this.u32())); break;
+          case 0x70: this.memo.set(parseInt(this.line(), 10), this.top()); break;
+          case 0x71: this.memo.set(this.byte(), this.top()); break;
+          case 0x72: this.memo.set(this.u32(), this.top()); break;
+          case 0x94: this.memo.set(this.memo.size, this.top()); break;        // MEMOIZE
+          case 0x63: { const mod = this.line(); const nm = this.line();
+            this.push({ __global__: mod + '.' + nm }); break; }
+          case 0x93: { const nm = this.pop(); const mod = this.pop();
+            this.push({ __global__: String(mod) + '.' + String(nm) }); break; }
+          case 0x52: { const args = this.pop(); const fn = this.pop();
+            this.push(this.call(fn, args)); break; }                          // REDUCE
+          case 0x81: { const args = this.pop(); const cls = this.pop();
+            this.push(new Stub(cls && cls.__global__, args)); break; }         // NEWOBJ
+          case 0x92: { const kw = this.pop(); const args = this.pop(); const cls = this.pop();
+            this.push(new Stub(cls && cls.__global__, args)); break; }         // NEWOBJ_EX
+          case 0x62: {                                                       // BUILD
+            const state = this.pop();
+            const obj = this.top();
+            if (obj && obj.__stub__) {
+              let st = state;
+              if (Array.isArray(st) && st.length === 2) {
+                const a = st[0] instanceof Map ? mapToObj(st[0]) : st[0];
+                const bb = st[1] instanceof Map ? mapToObj(st[1]) : st[1];
+                st = Object.assign({}, a || {}, bb || {});
+              } else if (st instanceof Map) {
+                st = mapToObj(st);
+              }
+              obj.state = st;
+            } else if (obj instanceof Map && state instanceof Map) {
+              for (const [k, v] of state) obj.set(k, v);
+            }
+            break;
+          }
+          case 0x69: { const mod = this.line(); const nm = this.line();
+            const args = this.pop(); this.push(new Stub(mod + '.' + nm, args)); break; }
+          case 0x6f: { const items = this.popMark(); this.push(new Stub('obj', items)); break; }
+          case 0x50: { const s = this.line(); this.push(s); break; }           // PERSID
+          case 0x51: { this.pop(); this.push(null); break; }                    // BINPERSID
+          default:
+            throw new Error('pickle: 未支持的操作码 0x' + op.toString(16) + ' @' + (this.p - 1));
+        }
+      }
+    }
+  }
+
+  function loads(bytes) { return new Unpickler(bytes).load(); }
+
+  /* ============================ 归档 ============================ */
+  async function inflate(bytes) {
+    const gzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+    const ds = new DecompressionStream(gzip ? 'gzip' : 'deflate');
+    const write = (async () => {
+      const w = ds.writable.getWriter();
+      await w.write(bytes);
+      await w.close();
+    })();
+    const read = (async () => {
+      const reader = ds.readable.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        chunks.push(r.value);
+        total += r.value.length;
+      }
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { out.set(c, off); off += c.length; }
+      return out;
+    })();
+    await write;
+    return read;
+  }
+
+  async function readArchive(blob, name) {
+    const head = latin1.decode(await blob.slice(0, 40).arrayBuffer());
+    if (head.startsWith('RPA-3.')) {
+      const offset = parseInt(head.slice(8, 24), 16);
+      const key = parseInt(head.slice(25, 33), 16);
+      const raw = await inflate(new Uint8Array(await blob.slice(offset).arrayBuffer()));
+      const index = loads(raw);
+      const out = [];
+      for (const path of Object.keys(index)) {
+        for (const e of index[path]) {
+          if (!Array.isArray(e)) continue;
+          if (e.length === 2) out.push({ name: path, offset: (e[0] ^ key) >>> 0, length: (e[1] ^ key) >>> 0, prefix: null });
+          else if (e.length >= 3) out.push({ name: path, offset: (e[0] ^ key) >>> 0, length: (e[1] ^ key) >>> 0, prefix: e[2] || null });
+        }
+      }
+      return { name, version: 'RPA-3.x', entries: out, blob };
+    }
+    if (head.startsWith('RPA-2.0')) {
+      const offset = parseInt(head.slice(8, 24), 16);
+      const raw = await inflate(new Uint8Array(await blob.slice(offset).arrayBuffer()));
+      const index = loads(raw);
+      const out = [];
+      for (const path of Object.keys(index)) {
+        for (const e of index[path]) {
+          out.push({ name: path, offset: e[0], length: e[1], prefix: null });
+        }
+      }
+      return { name, version: 'RPA-2.0', entries: out, blob };
+    }
+    throw new Error('不认识的归档格式');
+  }
+
+  async function readEntry(archive, entry) {
+    let buf = new Uint8Array(await archive.blob.slice(entry.offset, entry.offset + entry.length).arrayBuffer());
+    if (entry.prefix && entry.prefix.length) {
+      const merged = new Uint8Array(entry.prefix.length + buf.length);
+      merged.set(entry.prefix, 0);
+      merged.set(buf, entry.prefix.length);
+      buf = merged;
+    }
+    return buf;
+  }
+
+  /* ============================ 脚本分析 ============================ */
+  const TAG_RE = /\{[^{}]*\}/g;
+  const CHAR_RE = /Character\s*\(([\s\S]*)\)/;
+  const QUOTED_RE = /["']([^"']*)["']/g;
+  const IMG_KW_RE = /image\s*=\s*["']([\w\-]+)["']/;
+
+  function cleanText(s) {
+    if (typeof s !== 'string') return '';
+    return s.replace(TAG_RE, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function parseCharDefine(src) {
+    if (typeof src !== 'string' || !CHAR_RE.test(src)) return null;
+    const body = CHAR_RE.exec(src)[1];
+    const quoted = [];
+    let m;
+    QUOTED_RE.lastIndex = 0;
+    while ((m = QUOTED_RE.exec(body))) quoted.push(m[1]);
+    const name = quoted.length ? quoted[0] : null;
+    const tagm = IMG_KW_RE.exec(body);
+    return { name, image: tagm ? tagm[1] : null };
+  }
+
+  function imspecTag(node) {
+    const spec = node.imspec || node.image;
+    if (!spec) return null;
+    if (typeof spec === 'string') return spec.split(/\s+/)[0];
+    if (Array.isArray(spec)) {
+      if (spec[0]) return String(spec[0]).split(/\s+/)[0];
+      if (Array.isArray(spec[1]) && spec[1].length) return String(spec[1][0]).split(/\s+/)[0];
+    }
+    if (spec && typeof spec === 'object') {
+      if (spec.tag) return String(spec.tag);
+      if (spec.name) return String(spec.name).split(/\s+/)[0];
+    }
+    return null;
+  }
+
+  function analyzeScript(tree, fileName) {
+    const res = {
+      chars: {},          // var -> {name, image}
+      lines: [],          // {who, text, label, tags, cls, file}
+      labels: [],
+      stats: { say: 0, image: 0, menu: 0 },
+    };
+    const ctx = { label: null, visible: new Set(), file: fileName || '' };
+
+    function addLabel(name) {
+      if (name && res.labels[res.labels.length - 1] !== name) res.labels.push(name);
+    }
+
+    function recordSay(node) {
+      let text = node.what;
+      if (Array.isArray(text)) text = text.join('');
+      if (typeof text !== 'string') return;
+      text = cleanText(text);
+      if (!text) return;
+      const who = typeof node.who === 'string' ? node.who : null;
+      res.lines.push({
+        who,
+        text,
+        label: ctx.label,
+        tags: Array.from(ctx.visible),
+        file: ctx.file,
+      });
+      res.stats.say += 1;
+    }
+
+    function recordImage(node, cls) {
+      const tag = imspecTag(node);
+      res.stats.image += 1;
+      const isScene = /Scene/.test(cls);
+      const isHide = /Hide/.test(cls);
+      if (isScene) { ctx.visible.clear(); if (tag) ctx.visible.add(tag); }
+      else if (isHide) { if (tag) ctx.visible.delete(tag); }
+      else if (tag) ctx.visible.add(tag);
+    }
+
+    function walk(list) {
+      if (!Array.isArray(list)) return;
+      for (const node of list) {
+        if (!node || typeof node !== 'object') continue;
+        const cls = node.__class__ || '';
+
+        if (Node_isSay(node)) recordSay(node);
+        else if (node.varname && node.code !== undefined) {
+          const src = typeof node.code === 'string' ? node.code
+            : (node.code && (node.code.source || node.code.value)) || null;
+          const parsed = parseCharDefine(src);
+          if (parsed && parsed.name) res.chars[node.varname] = parsed;
+        } else if (node.imspec || (node.image && typeof node.image !== 'string')) {
+          recordImage(node, cls);
+        } else if (/Menu$/.test(cls) || Array.isArray(node.items)) {
+          res.stats.menu += 1;
+        }
+
+        if (Array.isArray(node.block)) {
+          if (node.name && /Label$/.test(cls)) { ctx.label = node.name; addLabel(node.name); }
+          walk(node.block);
+        }
+        if (Array.isArray(node.entries)) {
+          for (const e of node.entries) if (Array.isArray(e) && Array.isArray(e[1])) walk(e[1]);
+        }
+        if (Array.isArray(node.items) && !Array.isArray(node.what)) {
+          for (const it of node.items) if (Array.isArray(it) && Array.isArray(it[1])) walk(it[1]);
+        }
+      }
+    }
+
+    function Node_isSay(node) {
+      return ('who' in node) && typeof node.what === 'string';
+    }
+
+    walk(tree);
+    return res;
+  }
+
+  /* 纯文本 .rpy 兜底解析 */
+  function analyzeRpySource(src, fileName) {
+    const res = { chars: {}, lines: [], labels: [], stats: { say: 0, image: 0, menu: 0 } };
+    const charRe = /^\s*define\s+([A-Za-z_]\w*)\s*=\s*Character\s*\((.*?)\)\s*$/gm;
+    let m;
+    while ((m = charRe.exec(src))) {
+      const parsed = parseCharDefine('Character(' + m[2] + ')');
+      if (parsed && parsed.name) res.chars[m[1]] = parsed;
+    }
+    const lines = src.split(/\r?\n/);
+    let label = null;
+    let visible = new Set();
+    for (const raw of lines) {
+      const s = raw.trim();
+      if (!s || s.startsWith('#')) continue;
+      let mm = /^label\s+([\w.]+)/.exec(s);
+      if (mm) { label = mm[1]; res.labels.push(label); continue; }
+      mm = /^scene\s+(.+)$/.exec(s);
+      if (mm) { visible = new Set([mm[1].split(/\s+/)[0]]); res.stats.image += 1; continue; }
+      mm = /^show\s+(.+)$/.exec(s);
+      if (mm) { visible.add(mm[1].split(/\s+/)[0]); res.stats.image += 1; continue; }
+      mm = /^hide\s+(.+)$/.exec(s);
+      if (mm) { visible.delete(mm[1].split(/\s+/)[0]); continue; }
+      mm = /^([A-Za-z_]\w*)\s*(?:["']([^"']*)["'])?\s*:\s*$/.exec(s);
+      if (mm && res.chars[mm[1]]) { label = label; continue; }
+      mm = /^([A-Za-z_]\w*)\s+"(.*)"\s*$/.exec(s) || /^([A-Za-z_]\w*)\s+'(.*)'\s*$/.exec(s);
+      if (mm && (res.chars[mm[1]] || mm[1] === 'narrator')) {
+        res.lines.push({ who: mm[1], text: cleanText(mm[2]), label, tags: Array.from(visible) });
+        res.stats.say += 1;
+        continue;
+      }
+      mm = /^"(.*)"\s*$/.exec(s);
+      if (mm) {
+        res.lines.push({ who: null, text: cleanText(mm[1]), label, tags: Array.from(visible) });
+        res.stats.say += 1;
+      }
+    }
+    return res;
+  }
+
+
+  /* ---------------- RPG Maker MV/MZ 加密素材 ---------------- */
+  function decryptRpgMaker(bytes, keyHex) {
+    if (!keyHex || keyHex.length < 2) return null;
+    const key = new Uint8Array(keyHex.length / 2);
+    for (let i = 0; i < key.length; i += 1) key[i] = parseInt(keyHex.substr(i * 2, 2), 16);
+    if (!key.length) return null;
+    const out = new Uint8Array(bytes.length);
+    out.set(bytes);
+    for (let i = 16; i < out.length; i += 1) out[i] ^= key[(i - 16) % key.length];
+    return out;
+  }
+
+  /* 文本解码：先 UTF-8，替换符过多再试 GBK */
+  function decodeText(bytes) {
+    let s = utf8.decode(bytes);
+    const bad = (s.match(/\uFFFD/g) || []).length;
+    if (bad > 8 && bad > s.length * 0.01) {
+      try {
+        const gbk = new TextDecoder('gbk');
+        const s2 = gbk.decode(bytes);
+        if ((s2.match(/\uFFFD/g) || []).length < bad) s = s2;
+      } catch (e) { /* 浏览器不支持 gbk 就保持 UTF-8 */ }
+    }
+    return s;
+  }
+
+  /* ---------------- .rpyc：RENPY RPC2 容器 + zlib + pickle ---------------- */
+  const latin1d = new TextDecoder('latin1');
+  function u32at(b, p) {
+    return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0;
+  }
+  async function tryInflate(bytes) {
+    try { return await inflate(bytes); } catch (e) { return null; }
+  }
+
+  async function loadRpyc(bytes) {
+    const head = latin1d.decode(bytes.subarray(0, 10));
+    let payload = null;
+    if (head === 'RENPY RPC2') {
+      let p = 10;
+      const slots = {};
+      while (p + 12 <= bytes.length) {
+        const slot = u32at(bytes, p);
+        const start = u32at(bytes, p + 4);
+        const len = u32at(bytes, p + 8);
+        p += 12;
+        if (slot === 0) break;
+        if (start + len <= bytes.length) slots[slot] = bytes.subarray(start, start + len);
+      }
+      payload = slots[1] || slots[2] || slots[3] || null;
+      if (!payload) throw new Error('RPC2 容器里没有数据槽');
+    } else {
+      payload = bytes;
+    }
+    const inflated = await tryInflate(payload);
+    for (const cand of [inflated, payload]) {
+      if (!cand || !cand.length) continue;
+      try { return loads(cand); } catch (e) { /* 换一种再试 */ }
+    }
+    throw new Error('不是有效的 RPC2 / pickle 数据');
+  }
+
+  /* ---------------- Unity 资源包头部 ---------------- */
+  function unityHeader(bytes) {
+    const sig = latin1d.decode(bytes.subarray(0, 16));
+    const m = /^(UnityFS|UnityWeb|UnityRaw|UnityArchive)/.exec(sig);
+    if (!m) return null;
+    const out = { format: m[1], version: null, engine: null, revision: null };
+    if (m[1] === 'UnityFS' && bytes.length >= 12) {
+      out.version = (bytes[8] * 16777216 + bytes[9] * 65536 + bytes[10] * 256 + bytes[11]) >>> 0;
+      let i = 12;
+      const cstr = () => {
+        const st = i;
+        while (i < bytes.length && bytes[i] !== 0) i += 1;
+        const v = latin1d.decode(bytes.subarray(st, i));
+        i += 1;
+        return v;
+      };
+      out.engine = cstr();
+      out.revision = cstr();
+    }
+    return out;
+  }
+
+  g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate,
+    loadRpyc, decryptRpgMaker, decodeText, unityHeader };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* inventory.js —— 把拖进来的文件整理成可浏览的数据模型（无 DOM，可单测） */
+(function (g) {
+  'use strict';
+
+  const KINDS = {
+    image: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico'],
+    video: ['mp4', 'webm', 'ogv', 'mov', 'm4v', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg'],
+    audio: ['mp3', 'ogg', 'opus', 'wav', 'flac', 'm4a', 'aac', 'wma', 'mid', 'midi'],
+    text: ['txt', 'rpy', 'rpym', 'json', 'csv', 'xml', 'html', 'htm', 'js', 'css',
+      'md', 'ini', 'cfg', 'yaml', 'yml', 'log', 'py', 'sh', 'bat', 'tlog', 'lua'],
+    script: ['rpyc', 'rpymc'],
+    archive: ['rpa', 'zip', '7z', 'rar', 'pak', 'apk', 'xp3', 'arc'],
+    unity: ['assets', 'bundle', 'unity3d', 'resource', 'ress', 'ab', 'bndl', 'assetbundle', 'skins'],
+  };
+
+  const EXT_KIND = {};
+  Object.keys(KINDS).forEach((k) => KINDS[k].forEach((e) => { EXT_KIND[e] = k; }));
+
+  const extOf = (p) => (p.indexOf('.') < 0 ? '' : p.split('.').pop().toLowerCase());
+  const baseOf = (p) => p.split('/').pop();
+  const kindOf = (p) => EXT_KIND[extOf(p)] || 'other';
+  const ENGINE_DIR = /^(lib|renpy|\.git|node_modules)\//i;
+
+  function mimeOf(name) {
+    const e = extOf(name);
+    const m = {
+      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg',
+      webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml',
+      mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+      m4v: 'video/mp4', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+      mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav',
+      flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac',
+    };
+    return m[e] || 'application/octet-stream';
+  }
+
+  /* 找到要扫描的目录前缀与游戏名 */
+  function locate(paths) {
+    for (const p of paths) {
+      const m = /^(.*?)\/game\//i.exec(p);
+      if (m) return { prefix: m[1] + '/game/', hasGame: true, name: m[1].split('/').filter(Boolean).pop() || '' };
+      if (/^game\//i.test(p)) return { prefix: 'game/', hasGame: true, name: '' };
+    }
+    if (paths.length) {
+      const seg = paths[0].split('/')[0];
+      if (paths[0].indexOf('/') > 0 && paths.every((p) => p.split('/')[0] === seg)) {
+        return { prefix: seg + '/', hasGame: false, name: seg };
+      }
+    }
+    return { prefix: '', hasGame: false, name: '' };
+  }
+
+  async function build(files, report) {
+    report = report || function () {};
+    const t0 = Date.now();
+    const paths = files.map((f) => f.path);
+    const loc = locate(paths);
+    const recs = [];
+    const archives = [];
+    const scripts = [];
+    const ignored = { engine: 0, outside: 0, other: 0, dirs: {} };
+
+    files.forEach((f) => {
+      const p = f.path;
+      let rel = p;
+      if (loc.prefix) {
+        if (p.indexOf(loc.prefix) === 0) rel = p.slice(loc.prefix.length);
+        else if (loc.hasGame) {
+          const m = /^(.*?game\/)(.*)$/i.exec(p);
+          if (m) rel = m[2];
+          else { ignored.outside += 1; return; }
+        }
+      }
+      if (!rel) return;
+      if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
+      const kind = kindOf(rel);
+      const rec = { path: rel, name: baseOf(rel), kind, size: f.file.size || 0, src: { type: 'file', file: f.file } };
+      if (kind === 'other') {
+        ignored.other += 1;
+        const e = extOf(rel) || '(无扩展名)';
+        ignored.dirs[e] = (ignored.dirs[e] || 0) + 1;
+      }
+      recs.push(rec);
+      if (kind === 'archive' && /\.rpa$/i.test(rel)) archives.push(rec);
+      if (kind === 'script') scripts.push(rec);
+    });
+
+    /* 归档 */
+    const arcInfo = [];
+    for (let i = 0; i < archives.length; i += 1) {
+      const a = archives[i];
+      report('读取归档 ' + a.path, (i / Math.max(1, archives.length)) * 0.5);
+      try {
+        const arc = await g.RenCore.readArchive(a.src.file, a.path);
+        arcInfo.push({ name: a.path, version: arc.version, count: arc.entries.length, error: null });
+        for (const entry of arc.entries) {
+          const kind = kindOf(entry.name);
+          recs.push({
+            path: entry.name, name: baseOf(entry.name), kind,
+            size: entry.length, from: a.path,
+            src: { type: 'rpa', arc, entry },
+          });
+        }
+      } catch (err) {
+        arcInfo.push({ name: a.path, version: '', count: 0, error: String(err.message || err) });
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    /* 脚本 */
+    const charDefs = {};
+    const lines = [];
+    const labels = [];
+    const scriptErrors = [];
+    for (let i = 0; i < scripts.length; i += 1) {
+      const s = scripts[i];
+      report('解析脚本 ' + s.path, 0.5 + (i / Math.max(1, scripts.length)) * 0.45);
+      try {
+        const buf = s.src.type === 'file'
+          ? new Uint8Array(await s.src.file.arrayBuffer())
+          : await g.RenCore.readEntry(s.src.arc, s.src.entry);
+        if (/\.rpyc$/i.test(s.path) || /\.rpymc$/i.test(s.path)) {
+          const res = g.RenCore.analyzeScript(await g.RenCore.loadRpyc(buf), s.path);
+          Object.assign(charDefs, res.chars);
+          for (const ln of res.lines) lines.push(ln);
+          for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
+        } else {
+          const res = g.RenCore.analyzeRpySource(new TextDecoder('utf-8').decode(buf), s.path);
+          Object.assign(charDefs, res.chars);
+          for (const ln of res.lines) lines.push(ln);
+          for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
+        }
+      } catch (err) {
+        scriptErrors.push(s.path + '：' + (err.message || err));
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    /* Unity 识别 */
+    const unity = { detected: false, dataDirs: [], bundles: [], engine: null };
+    const dataDirs = new Set();
+    recs.forEach((r) => {
+      const m = /^(.*_Data)\//i.exec(r.path);
+      if (m) dataDirs.add(m[1]);
+      if (r.kind === 'unity') unity.bundles.push(r);
+    });
+    unity.detected = dataDirs.size > 0 || unity.bundles.length > 0
+      || recs.some((r) => /(^|\/)globalgamemanagers$/i.test(r.path) || /UnityPlayer\.dll$/i.test(r.path));
+    unity.dataDirs = Array.from(dataDirs).slice(0, 8);
+    for (const b of unity.bundles.slice(0, 3)) {
+      try {
+        const bytes = b.src.type === 'file'
+          ? new Uint8Array(await b.src.file.slice(0, 256).arrayBuffer())
+          : (await g.RenCore.readEntry(b.src.arc, b.src.entry)).subarray(0, 256);
+        const hd = g.RenCore.unityHeader(bytes);
+        if (hd && hd.engine && !unity.engine) unity.engine = hd.engine;
+        if (hd && !b.unity) b.unity = hd;
+      } catch (e) { /* 忽略 */ }
+    }
+
+    /* 角色归并 */
+    const byTag = {};
+    recs.forEach((r, i) => {
+      r.i = i;
+      if (r.kind !== 'image' && r.kind !== 'video') return;
+      const tag = tagOf(r.name);
+      (byTag[tag] = byTag[tag] || []).push(r);
+    });
+
+    const names = {};
+    Object.keys(charDefs).forEach((v) => {
+      const d = charDefs[v];
+      const tag = (d.image || v).toLowerCase();
+      if (!names[tag]) names[tag] = d.name || tag;
+    });
+    const chars = [];
+    const seen = new Set();
+    const addChar = (tag, name) => {
+      if (seen.has(tag) || !tag) return;
+      seen.add(tag);
+      chars.push({ id: tag, tag, name: name || tag, images: [], lines: [], cg: [], labels: new Set() });
+    };
+    Object.keys(charDefs).forEach((v) => addChar((charDefs[v].image || v).toLowerCase(), charDefs[v].name));
+    Object.keys(byTag).forEach((tag) => {
+      if (seen.has(tag) || BUCKETS[tag] || /^(bg|cg|ev|gui|ui)/.test(tag)) return;
+      if (!/^[a-z][a-z0-9_]*$/.test(tag)) return;
+      if (byTag[tag].filter((r) => r.kind === 'image').length >= 2) addChar(tag, names[tag] || tag);
+    });
+    const charById = {};
+    chars.forEach((c) => { charById[c.id] = c; });
+    Object.keys(byTag).forEach((tag) => {
+      const c = charById[tag];
+      if (!c) return;
+      byTag[tag].forEach((r) => { if (r.kind === 'image') c.images.push(r.i); });
+    });
+
+    const varToTag = {};
+    Object.keys(charDefs).forEach((v) => { varToTag[v] = (charDefs[v].image || v).toLowerCase(); });
+    lines.forEach((ln, idx) => {
+      ln.id = idx;
+      const tag = ln.who && varToTag[ln.who] ? varToTag[ln.who] : (ln.who ? ln.who.toLowerCase() : null);
+      ln.charId = tag && charById[tag] ? tag : null;
+      ln.name = ln.charId ? charById[ln.charId].name : (ln.who || '旁白');
+      ln.cg = [];
+      (ln.tags || []).forEach((t) => {
+        if (!/^(cg|ev)/i.test(t)) return;
+        (byTag[t] || []).forEach((r) => {
+          if (ln.cg.indexOf(r.i) < 0) ln.cg.push(r.i);
+          if (ln.charId && charById[ln.charId].cg.indexOf(r.i) < 0) charById[ln.charId].cg.push(r.i);
+        });
+      });
+      if (ln.charId) {
+        charById[ln.charId].lines.push(idx);
+        if (ln.label) charById[ln.charId].labels.add(ln.label);
+      }
+    });
+
+    const byKind = {};
+    recs.forEach((r) => { byKind[r.kind] = (byKind[r.kind] || 0) + 1; });
+
+    return {
+      rootName: loc.name || '游戏',
+      hasGame: loc.hasGame,
+      unity,
+      records: recs,
+      byTag,
+      chars: chars.filter((c) => c.images.length || c.lines.length || c.cg.length),
+      charById,
+      lines,
+      labels,
+      archives: arcInfo,
+      scriptErrors,
+      stats: {
+        total: recs.length, byKind, ignored,
+        files: files.length,
+        chars: chars.filter((c) => c.images.length || c.lines.length).length,
+        lines: lines.length, labels: labels.length,
+        ms: Date.now() - t0,
+      },
+    };
+  }
+
+  function tagOf(name) {
+    const stem = name.replace(/\.[^.]+$/, '');
+    const low = stem.toLowerCase();
+    if (/^side[ _]/.test(low)) return low.replace(/^side[ _]/, '').split(/[ _-]+/)[0] || low;
+    for (const sep of [' ', '_', '-']) {
+      const i = stem.indexOf(sep);
+      if (i > 0) return stem.slice(0, i).toLowerCase();
+    }
+    return low;
+  }
+
+  const BUCKETS = {
+    bg: 1, back: 1, background: 1, cg: 1, ev: 1, gui: 1, ui: 1, icon: 1,
+    button: 1, bar: 1, menu: 1, logo: 1, title: 1, frame: 1, textbox: 1, window: 1,
+  };
+
+  async function bytesOf(model, rec) {
+    if (rec.src.type === 'file') return new Uint8Array(await rec.src.file.arrayBuffer());
+    return g.RenCore.readEntry(rec.src.arc, rec.src.entry);
+  }
+
+  /* 预览 */
+  async function preview(model, rec) {
+    const R = g.RenCore;
+    if (rec.kind === 'image' || rec.kind === 'video' || rec.kind === 'audio') {
+      if (rec.src.type === 'file') return { type: rec.kind, url: URL.createObjectURL(rec.src.file) };
+      const bytes = await R.readEntry(rec.src.arc, rec.src.entry);
+      return { type: rec.kind, url: URL.createObjectURL(new Blob([bytes], { type: mimeOf(rec.name) })) };
+    }
+    if (rec.kind === 'text') {
+      const bytes = rec.src.type === 'file'
+        ? new Uint8Array(await rec.src.file.arrayBuffer())
+        : await R.readEntry(rec.src.arc, rec.src.entry);
+      const cut = bytes.subarray(0, 200 * 1024);
+      return { type: 'text', text: R.decodeText(cut), truncated: bytes.length > cut.length };
+    }
+    if (rec.kind === 'script') {
+      return { type: 'none', reason: 'Ren\'Py 编译脚本，不能直接预览；已在「角色」「剧情」页解析' };
+    }
+    if (rec.kind === 'unity') {
+      let hd = rec.unity || null;
+      if (!hd) {
+        try {
+          const bytes = rec.src.type === 'file'
+            ? new Uint8Array(await rec.src.file.slice(0, 256).arrayBuffer())
+            : (await R.readEntry(rec.src.arc, rec.src.entry)).subarray(0, 256);
+          hd = R.unityHeader(bytes);
+        } catch (e) { hd = null; }
+      }
+      const info = hd ? (hd.format + (hd.engine ? ' · Unity ' + hd.engine : '') + (hd.version ? ' · v' + hd.version : '')) : '不是标准 UnityFS 包';
+      return {
+        type: 'none',
+        reason: 'Unity 资源包（' + info + '）。里面的贴图/模型需要 AssetRipper 导出，'
+          + '本工具只负责列出和定位文件。',
+      };
+    }
+    if (rec.kind === 'archive') {
+      return { type: 'none', reason: '归档文件，不能直接预览；已展开到列表里' };
+    }
+    const bytes = rec.src.type === 'file'
+      ? new Uint8Array(await rec.src.file.slice(0, 64).arrayBuffer())
+      : (await R.readEntry(rec.src.arc, rec.src.entry)).subarray(0, 64);
+    const head = Array.from(bytes.subarray(0, 48)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    return { type: 'none', reason: '不支持预览的文件类型', head };
+  }
+
+  g.Inventory = { build, preview, bytesOf, kindOf, mimeOf, tagOf, extOf };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* app.js —— 多标签页 + 左侧列表 / 右侧预览 + 键盘翻页 */
+(function () {
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const h = (tag, props, ...kids) => {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const k of Object.keys(props)) {
+        const v = props[k];
+        if (v == null) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k === 'style') el.style.cssText = v;
+        else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2).toLowerCase(), v);
+        else el.setAttribute(k, v);
+      }
+    }
+    kids.flat().forEach((kid) => {
+      if (kid == null || kid === false) return;
+      el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    });
+    return el;
+  };
+
+  const SESSIONS = [];
+  let ACTIVE = -1;
+  let BUSY = false;
+  const urlCache = new Map();
+  let VIEW = null;
+
+  const KIND_LABEL = { image: '图片', video: '视频', audio: '音频', text: '文本', script: '脚本', archive: '归档', other: '其他' };
+  const FILTERS = ['all', 'image', 'video', 'audio', 'text', 'script', 'archive', 'other'];
+
+  const cur = () => SESSIONS[ACTIVE] || null;
+
+  /* ------------------------------------------------ 文件收集 */
+  async function walkHandle(handle, prefix, out) {
+    if (handle.kind === 'file') {
+      out.push({ path: prefix + handle.name, file: await handle.getFile() });
+      return;
+    }
+    for await (const [name, child] of handle.entries()) await walkHandle(child, prefix + handle.name + '/', out);
+  }
+
+  function walkEntry(entry, prefix, out) {
+    return new Promise((resolve, reject) => {
+      if (entry.isFile) {
+        entry.file((f) => { out.push({ path: prefix + entry.name, file: f }); resolve(); }, reject);
+        return;
+      }
+      const reader = entry.createReader();
+      const step = () => reader.readEntries((batch) => {
+        if (!batch.length) { resolve(); return; }
+        Promise.all(batch.map((e) => walkEntry(e, prefix + entry.name + '/', out))).then(step, reject);
+      }, reject);
+      step();
+    });
+  }
+
+  function snapshot(dt) {
+    const items = Array.from(dt.items || []);
+    return {
+      handles: items.map((it) => (it.getAsFileSystemHandle ? it.getAsFileSystemHandle() : null)),
+      entries: items.map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)),
+      files: Array.from(dt.files || []),
+    };
+  }
+
+  async function collect(snap) {
+    if (snap.handles.some(Boolean)) {
+      try {
+        const handles = await Promise.all(snap.handles.map((p) => (p ? p.catch(() => null) : null)));
+        const out = [];
+        for (const hd of handles) if (hd) await walkHandle(hd, '', out);
+        if (out.length) return out;
+      } catch (e) { /* 换老办法 */ }
+    }
+    const out = [];
+    for (const en of snap.entries) if (en) await walkEntry(en, '', out);
+    if (out.length) return out;
+    return snap.files.map((f) => ({ path: f.name, file: f }));
+  }
+
+  /* ------------------------------------------------ 会话 */
+  function showBusy(msg) {
+    $('#drop').hidden = true;
+    $('#view').hidden = true;
+    $('#games').hidden = true;
+    $('#tabs').hidden = true;
+    $('#err').hidden = true;
+    $('#loading').hidden = false;
+    $('#stage').textContent = msg || '准备中…';
+    $('#progbar i').style.width = '0%';
+  }
+
+  function report(msg, frac) {
+    $('#stage').textContent = msg;
+    $('#progbar i').style.width = Math.round((frac || 0) * 100) + '%';
+  }
+
+  function fail(msg) {
+    $('#loading').hidden = true;
+    $('#view').hidden = false;
+    const err = $('#err');
+    err.hidden = false;
+    err.textContent = msg;
+    if (SESSIONS.length) render();
+  }
+
+  async function addSession(files) {
+    if (BUSY) return;
+    if (!files || !files.length) {
+      fail('没有拿到文件。拖入含 game 目录的那一层，或点「选择文件夹」。');
+      return;
+    }
+    BUSY = true;
+    showBusy('准备中…');
+    try {
+      const model = await window.Inventory.build(files, report);
+      if (!model.records.length) {
+        fail('没有找到 game 目录里的文件。请选游戏根目录（含 game 子目录的那一层）。');
+        return;
+      }
+      const hasChars = model.chars.some((c) => c.images.length || c.lines.length);
+      let name = model.rootName;
+      if (!name || name === 'game' || name === '游戏') name = '游戏 ' + (SESSIONS.length + 1);
+      const dup = SESSIONS.filter((x) => x.name === name).length;
+      if (dup) name = name + ' (' + (dup + 1) + ')';
+      SESSIONS.push({
+        id: 'g' + (SESSIONS.length + 1) + '-' + Date.now().toString(36),
+        name,
+        model,
+        tab: 'browse',
+        mode: hasChars ? 'chars' : 'all',
+        charId: null,
+        filter: 'all',
+        sel: 0,
+        query: '',
+        listScroll: 0,
+        marked: new Set(),
+      });
+      ACTIVE = SESSIONS.length - 1;
+      $('#loading').hidden = true;
+      render();
+    } catch (err) {
+      console.error(err);
+      fail('解析失败：' + (err && err.message ? err.message : err));
+    } finally {
+      BUSY = false;
+    }
+  }
+
+  function closeSession(idx) {
+    const s = SESSIONS[idx];
+    if (s) {
+      Array.from(urlCache.keys()).forEach((k) => {
+        if (k.indexOf(s.id + ':') === 0) {
+          try { URL.revokeObjectURL(urlCache.get(k)); } catch (e) { /* ignore */ }
+          urlCache.delete(k);
+        }
+      });
+    }
+    SESSIONS.splice(idx, 1);
+    if (!SESSIONS.length) {
+      ACTIVE = -1;
+      $('#games').hidden = true;
+      $('#tabs').hidden = true;
+      $('#view').hidden = true;
+      $('#drop').hidden = false;
+      $('#stat').textContent = '把游戏文件夹拖进来';
+      return;
+    }
+    if (ACTIVE >= SESSIONS.length) ACTIVE = SESSIONS.length - 1;
+    else if (ACTIVE > idx) ACTIVE -= 1;
+    render();
+  }
+
+  function activate(idx) {
+    const s = cur();
+    if (s && VIEW && VIEW.listBox) s.listScroll = VIEW.listBox.scrollTop;
+    ACTIVE = idx;
+    render();
+  }
+
+  /* ------------------------------------------------ 标签条 */
+  function renderGameTabs() {
+    const bar = $('#games');
+    bar.hidden = false;
+    bar.innerHTML = '';
+    SESSIONS.forEach((s, i) => {
+      const tab = h('div', {
+        class: 'gtab' + (i === ACTIVE ? ' on' : ''),
+        onclick: () => activate(i),
+        title: s.name,
+      },
+      h('span', { class: 'gname', text: s.name }),
+      h('span', { class: 'gcount', text: s.model.records.length + '' }),
+      h('span', {
+        class: 'x', text: '✕',
+        onclick: (e) => { e.stopPropagation(); closeSession(i); },
+      }));
+      bar.append(tab);
+    });
+    bar.append(h('button', { id: 'addgame', text: '＋ 加游戏', onclick: () => pickDir() }));
+  }
+
+  /* ------------------------------------------------ 预览 */
+  function cacheKey(s, rec) { return s.id + ':' + rec.i; }
+
+  async function previewOf(s, rec) {
+    if (!rec) return null;
+    const key = cacheKey(s, rec);
+    if (urlCache.has(key)) return { type: rec.kind, url: urlCache.get(key) };
+    const p = await window.Inventory.preview(s.model, rec);
+    if (p.url) urlCache.set(key, p.url);
+    return p;
+  }
+
+  function fmtSize(n) {
+    if (n == null) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  async function download(rec) {
+    const s = cur();
+    if (!s || !rec) return;
+    let url;
+    const p = await previewOf(s, rec);
+    if (p && p.url) {
+      url = p.url;
+    } else {
+      const bytes = await window.Inventory.bytesOf(s.model, rec);
+      url = URL.createObjectURL(new Blob([bytes], { type: window.Inventory.mimeOf(rec.name) }));
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = rec.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
+  /* ------------------------------------------------ 数据视图 */
+  const charsWithContent = (s) => s.model.chars.filter((c) => c.images.length || c.lines.length);
+
+  function currentChar(s) {
+    const list = charsWithContent(s);
+    return list.find((c) => c.id === s.charId) || list[0] || null;
+  }
+
+  function buildList(s) {
+    if (s.mode === 'chars') {
+      const c = currentChar(s);
+      if (!c) return [];
+      const ids = c.images.concat(c.cg.filter((i) => c.images.indexOf(i) < 0));
+      return ids.map((i) => s.model.records[i]);
+    }
+    return s.model.records.filter((r) => (s.filter === 'all' || r.kind === s.filter)
+      && (!s.query || r.name.toLowerCase().indexOf(s.query) >= 0));
+  }
+
+  function visibleFilters(s) {
+    const c = s.model.stats.byKind;
+    return FILTERS.filter((f) => f === 'all' || c[f]);
+  }
+
+  /* ------------------------------------------------ 浏览页 */
+  function renderBrowse() {
+    const s = cur();
+    const wrap = h('div', { class: 'browse' });
+    const side = h('aside', { class: 'side' });
+    const chips = h('div', { class: 'chips' });
+    const search = h('input', { class: 'search', placeholder: '搜索文件…' });
+    search.value = s.query;
+    const listBox = h('div', { class: 'list' });
+    const pane = h('section', { class: 'pane' });
+    side.append(chips, search, listBox);
+    wrap.append(side, pane);
+    VIEW = { listBox, pane };
+
+    const rebuild = () => {
+      buildChips();
+      s.list = buildList(s);
+      if (s.sel >= s.list.length) s.sel = Math.max(0, s.list.length - 1);
+      fillList();
+      paintPane();
+    };
+
+    const buildChips = () => {
+      chips.innerHTML = '';
+      const row0 = h('div', { class: 'chiprow' });
+      row0.append(
+        h('button', { class: 'chip' + (s.mode === 'chars' ? ' on' : ''), onclick: () => { s.mode = 'chars'; s.sel = 0; rebuild(); } }, '按角色浏览'),
+        h('button', { class: 'chip' + (s.mode === 'all' ? ' on' : ''), onclick: () => { s.mode = 'all'; s.sel = 0; rebuild(); } }, '全部文件'),
+      );
+      chips.append(row0);
+      if (s.mode === 'chars') {
+        const row = h('div', { class: 'chiprow' });
+        charsWithContent(s).forEach((c) => row.append(h('button', {
+          class: 'chip' + (c.id === (currentChar(s) || {}).id ? ' on' : ''),
+          onclick: () => { s.charId = c.id; s.sel = 0; rebuild(); },
+        }, c.name + ' · ' + c.images.length)));
+        chips.append(h('div', { class: 'chiphdr', text: '角色（← → 切换）' }), row);
+      } else {
+        const row = h('div', { class: 'chiprow' });
+        visibleFilters(s).forEach((f) => row.append(h('button', {
+          class: 'chip' + (s.filter === f ? ' on' : ''),
+          onclick: () => { s.filter = f; s.sel = 0; rebuild(); },
+        }, (f === 'all' ? '全部 ' + s.model.records.length : KIND_LABEL[f] + ' ' + s.model.stats.byKind[f]))));
+        chips.append(h('div', { class: 'chiphdr', text: '类型（← → 切换）' }), row);
+      }
+    };
+
+    const fillList = () => {
+      listBox.innerHTML = '';
+      if (!s.list.length) {
+        listBox.append(h('div', { class: 'note', text: '这里没有文件。' }));
+        return;
+      }
+      s.list.forEach((rec, i) => {
+        const row = h('div', {
+          class: 'item' + (i === s.sel ? ' on' : ''), 'data-i': i,
+          onclick: () => { s.sel = i; selectRow(i); paintPane(); },
+        },
+        h('div', { class: 'mini' }, h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '' })),
+        h('div', { class: 'iname', text: rec.name, title: rec.path }),
+        h('button', {
+          class: 'flag' + (s.marked.has(rec.i) ? ' on' : ''), text: '⚑', title: '标记为有问题，导出时会带上',
+          onclick: (e) => {
+            e.stopPropagation();
+            if (s.marked.has(rec.i)) s.marked.delete(rec.i); else s.marked.add(rec.i);
+            e.currentTarget.classList.toggle('on');
+          },
+        }),
+        h('div', { class: 'isize', text: fmtSize(rec.size) }));
+        if (rec.kind === 'image') {
+          const mini = $('.mini', row);
+          previewOf(s, rec).then((p) => { if (p && p.url) { mini.innerHTML = ''; mini.append(h('img', { loading: 'lazy', src: p.url, alt: rec.name })); } }).catch(() => {});
+        }
+        listBox.append(row);
+      });
+      listBox.scrollTop = s.listScroll || 0;
+    };
+
+    const selectRow = (i) => {
+      Array.from(listBox.children).forEach((el, j) => el.classList && el.classList.toggle('on', j === i));
+      const el = listBox.children[i];
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    };
+
+    const paintPane = () => {
+      pane.innerHTML = '';
+      const rec = s.list[s.sel];
+      if (!rec) {
+        pane.append(h('div', { class: 'note', text: '没有可预览的文件。' }));
+        return;
+      }
+      const c = s.mode === 'chars' ? currentChar(s) : null;
+      const bar = h('div', { class: 'toolbar' },
+        h('span', { class: 'idx', text: (c ? '［' + c.name + '］ ' : '') + (s.sel + 1) + ' / ' + s.list.length }),
+        h('div', { class: 'tinfo' },
+          h('b', { text: rec.name }),
+          h('span', { class: 'dim', text: '  ' + rec.path + (rec.from ? '  ← ' + rec.from : '') + '  ' + fmtSize(rec.size) })),
+        h('button', { class: 'btn', text: '下载', onclick: () => download(rec) }));
+      const body = h('div', { class: 'stage' }, h('div', { class: 'ph', text: '读取中…' }));
+      const hint = h('div', {
+        class: 'hint',
+        text: s.mode === 'chars'
+          ? '↑ ↓ 切换文件　← → 切换角色　PageUp/Down 翻页　D 下载'
+          : '↑ ↓ 切换文件　← → 切换类型　PageUp/Down 翻页　D 下载',
+      });
+      pane.append(bar, body, hint);
+      previewOf(s, rec).then((p) => {
+        body.innerHTML = '';
+        if (!p) return;
+        if (p.type === 'image') body.append(h('img', { src: p.url, alt: rec.name }));
+        else if (p.type === 'video') body.append(h('video', { src: p.url, controls: 'controls' }));
+        else if (p.type === 'audio') body.append(h('audio', { src: p.url, controls: 'controls' }));
+        else if (p.type === 'text') body.append(h('pre', { text: p.text + (p.truncated ? '\n\n…（已截断）' : '') }));
+        else body.append(h('div', { class: 'nope' },
+          h('b', { text: p.reason || '不支持该文件' }), p.head ? h('code', { text: p.head }) : null));
+      }).catch((err) => {
+        body.innerHTML = '';
+        body.append(h('div', { class: 'nope' }, h('b', { text: '打不开：' + (err.message || err) })));
+      });
+    };
+
+    search.addEventListener('input', (e) => {
+      s.query = e.target.value.trim().toLowerCase();
+      s.sel = 0;
+      s.list = buildList(s);
+      fillList();
+      paintPane();
+    });
+
+    rebuild();
+    return wrap;
+  }
+
+  /* ------------------------------------------------ 剧情页 */
+  function renderStory() {
+    const s = cur();
+    const wrap = h('div', { class: 'view' });
+    if (!s.model.lines.length) {
+      wrap.append(h('div', { class: 'note', text: '没有解析到台词。' }));
+      return wrap;
+    }
+    let who = null;
+    let shown = 400;
+    const chips = h('div', { class: 'chips' });
+    const list = h('div', { class: 'story' });
+    const search = h('input', { class: 'search', placeholder: '搜索台词或角色…' });
+    search.value = s.query;
+
+    const paint = () => {
+      chips.innerHTML = '';
+      chips.append(h('button', { class: 'chip' + (who === null ? ' on' : ''), onclick: () => { who = null; shown = 400; paint(); } }, '全部'));
+      s.model.chars.filter((c) => c.lines.length).slice(0, 40).forEach((c) => chips.append(h('button', {
+        class: 'chip' + (who === c.id ? ' on' : ''),
+        onclick: () => { who = c.id; shown = 400; paint(); },
+      }, c.name)));
+      list.innerHTML = '';
+      let last = null;
+      let n = 0;
+      for (const ln of s.model.lines) {
+        if (who && ln.charId !== who) continue;
+        if (s.query && ln.text.toLowerCase().indexOf(s.query) < 0 && (ln.name || '').toLowerCase().indexOf(s.query) < 0) continue;
+        if (n >= shown) break;
+        if (ln.label && ln.label !== last) { list.append(h('h3', { class: 'label', text: ln.label })); last = ln.label; }
+        list.append(h('div', { class: 'line' },
+          h('span', { class: 'who' + (ln.charId ? '' : ' narr'), text: ln.name || '旁白' }),
+          h('span', { text: ln.text })));
+        n += 1;
+      }
+      if (n >= shown) list.append(h('button', { class: 'more', onclick: () => { shown += 400; paint(); } }, '加载更多'));
+      if (!n) list.append(h('div', { class: 'note', text: '没有匹配的台词。' }));
+    };
+    search.addEventListener('input', (e) => { s.query = e.target.value.trim().toLowerCase(); shown = 400; paint(); });
+    wrap.append(search, chips, list);
+    paint();
+    return wrap;
+  }
+
+  /* ------------------------------------------------ 渲染 */
+  function render() {
+    const s = cur();
+    if (!s) return;
+    $('#drop').hidden = true;
+    $('#loading').hidden = true;
+    $('#err').hidden = true;
+    $('#games').hidden = false;
+    $('#tabs').hidden = false;
+    $('#view').hidden = false;
+    const st = s.model.stats;
+    const k = st.byKind || {};
+    $('#stat').textContent = s.name + ' · 文件 ' + st.total + ' · 图片 ' + (k.image || 0)
+      + ' · 视频 ' + (k.video || 0) + ' · 音频 ' + (k.audio || 0) + ' · 角色 ' + st.chars + ' · 台词 ' + st.lines;
+    renderGameTabs();
+    const showBar = !!s;
+    ['#copy', '#export'].forEach((sel) => { if ($(sel)) $(sel).hidden = !showBar; });
+    if ($('#devbtn')) $('#devbtn').hidden = !(showBar && BUILD().mode === 'dev');
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === s.tab));
+    const view = $('#view');
+    view.innerHTML = '';
+    view.append(s.tab === 'browse' ? renderBrowse() : renderStory());
+  }
+
+  /* ------------------------------------------------ 导出与开发信息 */
+  const BUILD = () => window.__BUILD__ || { version: 'dev', mode: 'dev', time: null };
+
+  function buildExport(s) {
+    const m = s.model;
+    return {
+      tool: 'game-asset-browser',
+      version: BUILD().version,
+      mode: BUILD().mode,
+      buildTime: BUILD().time,
+      generatedAt: new Date().toISOString(),
+      userAgent: (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+      game: { name: s.name, rootName: m.rootName, hasGame: m.hasGame },
+      unity: m.unity,
+      stats: m.stats,
+      archives: m.archives,
+      scriptErrors: m.scriptErrors,
+      unknownExtensions: m.stats.ignored.dirs,
+      markedPaths: Array.from(s.marked).map((i) => (m.records[i] || {}).path).filter(Boolean),
+      files: m.records.map((r) => ({
+        path: r.path, size: r.size, kind: r.kind, from: r.from || null, marked: s.marked.has(r.i),
+      })),
+    };
+  }
+
+  function downloadText(name, text, mime) {
+    const url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function listText(s) {
+    const head = ['# ' + s.name + ' 文件清单',
+      '# 版本 ' + BUILD().version + ' (' + BUILD().mode + ')  ' + (BUILD().time || ''),
+      '# 格式：类型\t大小\t路径\t来源\t标记', ''];
+    const body = s.model.records.map((r) => [r.kind, String(r.size), r.path,
+      r.from ? '<- ' + r.from : '', s.marked.has(r.i) ? '[有问题]' : ''].join('\t'));
+    return head.concat(body).join('\n');
+  }
+
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+    }
+    return Promise.resolve(fallbackCopy(txt));
+  }
+
+  function closeModal() {
+    const m = $('#modal');
+    if (!m) return;
+    m.hidden = true;
+    m.innerHTML = '';
+  }
+
+  function showModal(title, bodyEl, buttons) {
+    const box = $('#modal');
+    box.hidden = false;
+    box.innerHTML = '';
+    const bts = h('div', { class: 'mbtns' });
+    (buttons || []).forEach((b) => bts.append(h('button', { class: 'btn', text: b.label, onclick: b.action })));
+    bts.append(h('button', { class: 'btn', text: '关闭', onclick: closeModal }));
+    box.append(h('div', { class: 'mbox' },
+      h('div', { class: 'mhead' }, h('b', { text: title }), h('button', { class: 'hbtn', text: '✕', onclick: closeModal })),
+      h('div', { class: 'mbody' }, bodyEl), bts));
+    box.onclick = (e) => { if (e.target === box) closeModal(); };
+  }
+
+  function openDev() {
+    const s = cur();
+    if (!s) return;
+    const m = s.model;
+    const info = {
+      build: BUILD(),
+      game: s.name,
+      文件总数: m.stats.total,
+      类型统计: m.stats.byKind,
+      Unity: m.unity,
+      归档: m.archives,
+      脚本错误: m.scriptErrors,
+      无法识别的扩展名: m.stats.ignored.dirs,
+      标记数: s.marked.size,
+    };
+    const body = h('div', null,
+      h('h3', { text: '概览' }),
+      h('pre', { text: JSON.stringify(info, null, 2) }),
+      h('h3', { text: '操作' }),
+      h('div', { class: 'hint', text: '「复制列表」把文件清单复制到剪贴板（类型 / 大小 / 路径 / 来源 / 标记）；'
+        + '「导出清单」下载 JSON，包含完整文件列表、无法识别的扩展名、Unity 识别结果和标记文件。' }));
+    showModal('开发信息', body, [
+      { label: '复制列表', action: () => copyText(listText(s)) },
+      { label: '导出清单 JSON', action: () => downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json') },
+    ]);
+  }
+
+  function listName(s, ext) {
+    const safe = s.name.replace(/[\\/:*?"<>|]/g, '_');
+    const d = new Date();
+    const stamp = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2)
+      + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
+    return safe + '-清单-' + stamp + '.' + ext;
+  }
+
+  /* ------------------------------------------------ 键盘 */
+  function move(dir) {
+    const s = cur();
+    if (!s || !s.list || !s.list.length || !VIEW) return;
+    s.sel = Math.min(s.list.length - 1, Math.max(0, s.sel + dir));
+    Array.from(VIEW.listBox.children).forEach((el, i) => el.classList && el.classList.toggle('on', i === s.sel));
+    const el = VIEW.listBox.children[s.sel];
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    const fakeClick = el && el.click;
+    if (fakeClick) el.click();
+  }
+
+  function cycleChar(dir) {
+    const s = cur();
+    if (!s) return;
+    if (s.mode === 'chars') {
+      const list = charsWithContent(s);
+      if (list.length < 2) return;
+      const now = currentChar(s);
+      const i = Math.max(0, list.findIndex((c) => now && c.id === now.id));
+      s.charId = list[(i + dir + list.length) % list.length].id;
+      s.sel = 0;
+      render();
+    } else {
+      const fs = visibleFilters(s);
+      if (fs.length < 2) return;
+      const i = Math.max(0, fs.indexOf(s.filter));
+      s.filter = fs[(i + dir + fs.length) % fs.length];
+      s.sel = 0;
+      render();
+    }
+  }
+
+  function onKey(e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    const s = cur();
+    if (!s || s.tab !== 'browse') return;
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+    if (keys.indexOf(e.key) >= 0) e.preventDefault();
+    if (e.key === 'ArrowDown') move(1);
+    else if (e.key === 'ArrowUp') move(-1);
+    else if (e.key === 'PageDown') move(8);
+    else if (e.key === 'PageUp') move(-8);
+    else if (e.key === 'Home') { s.sel = 0; move(0); }
+    else if (e.key === 'End') { s.sel = s.list.length - 1; move(0); }
+    else if (e.key === 'ArrowRight') cycleChar(1);
+    else if (e.key === 'ArrowLeft') cycleChar(-1);
+    else if (e.key === 'd' || e.key === 'D') download(s.list[s.sel]);
+  }
+
+  /* ------------------------------------------------ 载入入口 */
+  let pickEl = null;
+  function pickDir() {
+    if (!pickEl) {
+      pickEl = document.createElement('input');
+      pickEl.type = 'file';
+      pickEl.webkitdirectory = true;
+      pickEl.multiple = true;
+      pickEl.style.display = 'none';
+      document.body.append(pickEl);
+      pickEl.addEventListener('change', () => {
+        const out = [];
+        for (const f of pickEl.files) out.push({ path: f.webkitRelativePath || f.name, file: f });
+        addSession(out);
+        pickEl.value = '';
+      });
+    }
+    pickEl.click();
+  }
+
+  function pickFiles() {
+    const one = document.createElement('input');
+    one.type = 'file';
+    one.multiple = true;
+    one.addEventListener('change', () => {
+      const out = [];
+      for (const f of one.files) out.push({ path: f.name, file: f });
+      addSession(out);
+    });
+    one.click();
+  }
+
+  function wire() {
+    document.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (SESSIONS.length) $('#drophint').hidden = false;
+      else $('#drop').classList.add('over');
+    });
+    document.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget == null) {
+        $('#drophint').hidden = true;
+        $('#drop').classList.remove('over');
+      }
+    });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('#drophint').hidden = true;
+      $('#drop').classList.remove('over');
+      let snap;
+      try { snap = snapshot(e.dataTransfer); } catch (err) { fail('拖拽读取失败，请改用「选择文件夹」'); return; }
+      collect(snap).then(addSession).catch((err) => fail('拖拽读取失败：' + (err.message || err) + '。请改用「选择文件夹」。'));
+    });
+
+    $('#pick').addEventListener('click', pickDir);
+    $('#pick-file').addEventListener('click', pickFiles);
+    if ($('#copy')) $('#copy').addEventListener('click', () => { const s = cur(); if (s) copyText(listText(s)); });
+    if ($('#export')) $('#export').addEventListener('click', () => {
+      const s = cur();
+      if (s) downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json');
+    });
+    if ($('#devbtn')) $('#devbtn').addEventListener('click', openDev);
+    document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
+      const s = cur();
+      if (!s) return;
+      s.tab = b.dataset.t;
+      render();
+    }));
+    document.addEventListener('keydown', onKey);
+  }
+
+  document.addEventListener('DOMContentLoaded', wire);
+  window.RenApp = { load: addSession, sessions: SESSIONS };
+})();
+
+</script>
+</body>
+</html>

@@ -5,9 +5,13 @@ Ren'Py 游戏还能解析出角色和台词。
 
 ## 下载
 
-<https://github.com/EricScottLin/renpy-local-analyzer/releases/latest/download/game-asset-browser.html>
+| 版本 | 说明 | 链接 |
+|---|---|---|
+| 正式版 | 日常用 | <https://github.com/EricScottLin/renpy-local-analyzer/releases/latest/download/game-asset-browser.html> |
+| 开发版 | 多了「开发信息」和清单导出，用来反馈问题 | <https://github.com/EricScottLin/renpy-local-analyzer/releases/download/v1.3.0-dev/game-asset-browser-dev.html> |
 
-下载后双击，用 Chrome 或 Edge 打开，不需要安装任何东西。
+两个版本功能一致，开发版额外提供：识别不了的扩展名统计、Unity 检测结果、解析错误列表，
+以及一键复制 / 导出文件清单。
 
 ## 用法
 
@@ -37,6 +41,34 @@ Ren'Py 游戏还能解析出角色和台词。
 - 点右侧预览上方的「下载」，文件会存到浏览器默认下载目录
 - 图片直接显示，视频/音频可以播放，文本直接显示内容
 - 显示不了的文件会说明原因
+
+## Unity 游戏
+
+能做的：
+
+- 列出 `*_Data` 目录里的文件（`resources.assets`、`sharedassets*.assets`、`Managed/*.dll` 等）
+- `StreamingAssets` 里的图片、音频、视频可以直接预览
+- 读出 Unity 版本（解析 `.assets` 的 UnityFS 头）
+- 点开 `.assets` / `.bundle` 会说明它是什么包、什么引擎版本
+
+暂时不能做的：把 `.assets` 里的贴图、模型解出来。完整支持需要
+
+1. UnityFS 块解压（LZ4 可行，LZMA 浏览器没有现成解码器）
+2. SerializedFile 结构解析（对象表、类型树、字符串表）
+3. Texture2D 解码（ASTC / ETC2 / DXT / BC7 → PNG）
+
+这是 AssetStudio / AssetRipper 那个量级的工程，所以现在这类文件只做识别和定位，
+导出请用 [AssetRipper](https://github.com/AssetRipper/AssetRipper)。
+
+## 导出清单
+
+列表每行右边有个 ⚑，点一下标记“这个文件有问题”，导出时会带上标记。
+
+- **复制列表**：把文件清单复制到剪贴板，格式是 `类型 <TAB> 大小 <TAB> 路径 <TAB> 来源 <TAB> 标记`
+- **导出清单**：下载 JSON，内容包含完整文件列表、无法识别的扩展名统计、Unity 检测结果、
+  归档解析结果、脚本解析错误、标记文件，以及生成时间与浏览器信息
+
+反馈问题时把 JSON 或复制的清单发过来即可，不用再跑命令。
 
 ## 支持格式
 

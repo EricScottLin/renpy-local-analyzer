@@ -520,6 +520,28 @@
     throw new Error('不是有效的 RPC2 / pickle 数据');
   }
 
+  /* ---------------- Unity 资源包头部 ---------------- */
+  function unityHeader(bytes) {
+    const sig = latin1d.decode(bytes.subarray(0, 16));
+    const m = /^(UnityFS|UnityWeb|UnityRaw|UnityArchive)/.exec(sig);
+    if (!m) return null;
+    const out = { format: m[1], version: null, engine: null, revision: null };
+    if (m[1] === 'UnityFS' && bytes.length >= 12) {
+      out.version = (bytes[8] * 16777216 + bytes[9] * 65536 + bytes[10] * 256 + bytes[11]) >>> 0;
+      let i = 12;
+      const cstr = () => {
+        const st = i;
+        while (i < bytes.length && bytes[i] !== 0) i += 1;
+        const v = latin1d.decode(bytes.subarray(st, i));
+        i += 1;
+        return v;
+      };
+      out.engine = cstr();
+      out.revision = cstr();
+    }
+    return out;
+  }
+
   g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate,
-    loadRpyc, decryptRpgMaker, decodeText };
+    loadRpyc, decryptRpgMaker, decodeText, unityHeader };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

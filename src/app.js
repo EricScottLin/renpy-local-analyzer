@@ -137,6 +137,7 @@
         sel: 0,
         query: '',
         listScroll: 0,
+        marked: new Set(),
       });
       ACTIVE = SESSIONS.length - 1;
       $('#loading').hidden = true;
@@ -326,6 +327,14 @@
         },
         h('div', { class: 'mini' }, h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '' })),
         h('div', { class: 'iname', text: rec.name, title: rec.path }),
+        h('button', {
+          class: 'flag' + (s.marked.has(rec.i) ? ' on' : ''), text: '⚑', title: '标记为有问题，导出时会带上',
+          onclick: (e) => {
+            e.stopPropagation();
+            if (s.marked.has(rec.i)) s.marked.delete(rec.i); else s.marked.add(rec.i);
+            e.currentTarget.classList.toggle('on');
+          },
+        }),
         h('div', { class: 'isize', text: fmtSize(rec.size) }));
         if (rec.kind === 'image') {
           const mini = $('.mini', row);
@@ -450,10 +459,131 @@
     $('#stat').textContent = s.name + ' · 文件 ' + st.total + ' · 图片 ' + (k.image || 0)
       + ' · 视频 ' + (k.video || 0) + ' · 音频 ' + (k.audio || 0) + ' · 角色 ' + st.chars + ' · 台词 ' + st.lines;
     renderGameTabs();
+    const showBar = !!s;
+    ['#copy', '#export'].forEach((sel) => { if ($(sel)) $(sel).hidden = !showBar; });
+    if ($('#devbtn')) $('#devbtn').hidden = !(showBar && BUILD().mode === 'dev');
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === s.tab));
     const view = $('#view');
     view.innerHTML = '';
     view.append(s.tab === 'browse' ? renderBrowse() : renderStory());
+  }
+
+  /* ------------------------------------------------ 导出与开发信息 */
+  const BUILD = () => window.__BUILD__ || { version: 'dev', mode: 'dev', time: null };
+
+  function buildExport(s) {
+    const m = s.model;
+    return {
+      tool: 'game-asset-browser',
+      version: BUILD().version,
+      mode: BUILD().mode,
+      buildTime: BUILD().time,
+      generatedAt: new Date().toISOString(),
+      userAgent: (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+      game: { name: s.name, rootName: m.rootName, hasGame: m.hasGame },
+      unity: m.unity,
+      stats: m.stats,
+      archives: m.archives,
+      scriptErrors: m.scriptErrors,
+      unknownExtensions: m.stats.ignored.dirs,
+      markedPaths: Array.from(s.marked).map((i) => (m.records[i] || {}).path).filter(Boolean),
+      files: m.records.map((r) => ({
+        path: r.path, size: r.size, kind: r.kind, from: r.from || null, marked: s.marked.has(r.i),
+      })),
+    };
+  }
+
+  function downloadText(name, text, mime) {
+    const url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function listText(s) {
+    const head = ['# ' + s.name + ' 文件清单',
+      '# 版本 ' + BUILD().version + ' (' + BUILD().mode + ')  ' + (BUILD().time || ''),
+      '# 格式：类型\t大小\t路径\t来源\t标记', ''];
+    const body = s.model.records.map((r) => [r.kind, String(r.size), r.path,
+      r.from ? '<- ' + r.from : '', s.marked.has(r.i) ? '[有问题]' : ''].join('\t'));
+    return head.concat(body).join('\n');
+  }
+
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+    }
+    return Promise.resolve(fallbackCopy(txt));
+  }
+
+  function closeModal() {
+    const m = $('#modal');
+    if (!m) return;
+    m.hidden = true;
+    m.innerHTML = '';
+  }
+
+  function showModal(title, bodyEl, buttons) {
+    const box = $('#modal');
+    box.hidden = false;
+    box.innerHTML = '';
+    const bts = h('div', { class: 'mbtns' });
+    (buttons || []).forEach((b) => bts.append(h('button', { class: 'btn', text: b.label, onclick: b.action })));
+    bts.append(h('button', { class: 'btn', text: '关闭', onclick: closeModal }));
+    box.append(h('div', { class: 'mbox' },
+      h('div', { class: 'mhead' }, h('b', { text: title }), h('button', { class: 'hbtn', text: '✕', onclick: closeModal })),
+      h('div', { class: 'mbody' }, bodyEl), bts));
+    box.onclick = (e) => { if (e.target === box) closeModal(); };
+  }
+
+  function openDev() {
+    const s = cur();
+    if (!s) return;
+    const m = s.model;
+    const info = {
+      build: BUILD(),
+      game: s.name,
+      文件总数: m.stats.total,
+      类型统计: m.stats.byKind,
+      Unity: m.unity,
+      归档: m.archives,
+      脚本错误: m.scriptErrors,
+      无法识别的扩展名: m.stats.ignored.dirs,
+      标记数: s.marked.size,
+    };
+    const body = h('div', null,
+      h('h3', { text: '概览' }),
+      h('pre', { text: JSON.stringify(info, null, 2) }),
+      h('h3', { text: '操作' }),
+      h('div', { class: 'hint', text: '「复制列表」把文件清单复制到剪贴板（类型 / 大小 / 路径 / 来源 / 标记）；'
+        + '「导出清单」下载 JSON，包含完整文件列表、无法识别的扩展名、Unity 识别结果和标记文件。' }));
+    showModal('开发信息', body, [
+      { label: '复制列表', action: () => copyText(listText(s)) },
+      { label: '导出清单 JSON', action: () => downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json') },
+    ]);
+  }
+
+  function listName(s, ext) {
+    const safe = s.name.replace(/[\\/:*?"<>|]/g, '_');
+    const d = new Date();
+    const stamp = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2)
+      + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
+    return safe + '-清单-' + stamp + '.' + ext;
   }
 
   /* ------------------------------------------------ 键盘 */
@@ -564,6 +694,12 @@
 
     $('#pick').addEventListener('click', pickDir);
     $('#pick-file').addEventListener('click', pickFiles);
+    if ($('#copy')) $('#copy').addEventListener('click', () => { const s = cur(); if (s) copyText(listText(s)); });
+    if ($('#export')) $('#export').addEventListener('click', () => {
+      const s = cur();
+      if (s) downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json');
+    });
+    if ($('#devbtn')) $('#devbtn').addEventListener('click', openDev);
     document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
       const s = cur();
       if (!s) return;

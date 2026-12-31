@@ -13,6 +13,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
 #title{font-weight:700;white-space:nowrap}
 #stat{color:var(--dim);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #reset{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+.hbtn{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.hbtn:hover{border-color:var(--acc)}
+.flag{background:transparent;border:0;color:#3d4453;cursor:pointer;font-size:13px;padding:0 2px}
+.flag.on{color:#ffc94d}
+#modal{position:fixed;inset:0;background:rgba(6,7,10,.85);display:flex;align-items:center;justify-content:center;z-index:70;padding:30px}
+#modal .mbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:900px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden}
+#modal .mhead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#modal .mhead b{flex:1}
+#modal .mbody{overflow:auto;padding:12px 14px}
+#modal pre{background:#0d0f14;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:40vh;overflow:auto}
+#modal .mbtns{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 #games{display:flex;align-items:flex-end;gap:4px;padding:8px 12px 0;overflow-x:auto;border-bottom:1px solid var(--line);background:#101319}
 .gtab{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;cursor:pointer;color:var(--dim);white-space:nowrap;font-size:12.5px;max-width:240px}
 .gtab:hover{color:var(--fg)}
@@ -98,7 +109,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
 <header id="bar">
   <div id="title">游戏素材浏览器</div>
   <div id="stat">把游戏文件夹拖进来</div>
-  <button id="reset" hidden>换一个</button>
+  <button id="copy" class="hbtn" hidden>复制列表</button>
+  <button id="export" class="hbtn" hidden>导出清单</button>
+  <button id="devbtn" class="hbtn" hidden>开发信息</button>
 </header>
 
 <div id="err" hidden></div>
@@ -127,6 +140,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
 
 <main id="view" hidden></main>
 
+<div id="modal" hidden></div>
+
+<script>window.__BUILD__={version:'1.3.0',mode:'stable',time:'2026-12-31 15:46'};</script>
 <script>
 /* core.js —— Ren'Py 归档与脚本解析（纯浏览器端，无依赖）
  * Pickle 虚拟机 + .rpa 读取 + .rpyc/.rpy 剧情角色分析
@@ -650,15 +666,35 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     throw new Error('不是有效的 RPC2 / pickle 数据');
   }
 
+  /* ---------------- Unity 资源包头部 ---------------- */
+  function unityHeader(bytes) {
+    const sig = latin1d.decode(bytes.subarray(0, 16));
+    const m = /^(UnityFS|UnityWeb|UnityRaw|UnityArchive)/.exec(sig);
+    if (!m) return null;
+    const out = { format: m[1], version: null, engine: null, revision: null };
+    if (m[1] === 'UnityFS' && bytes.length >= 12) {
+      out.version = (bytes[8] * 16777216 + bytes[9] * 65536 + bytes[10] * 256 + bytes[11]) >>> 0;
+      let i = 12;
+      const cstr = () => {
+        const st = i;
+        while (i < bytes.length && bytes[i] !== 0) i += 1;
+        const v = latin1d.decode(bytes.subarray(st, i));
+        i += 1;
+        return v;
+      };
+      out.engine = cstr();
+      out.revision = cstr();
+    }
+    return out;
+  }
+
   g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate,
-    loadRpyc, decryptRpgMaker, decodeText };
+    loadRpyc, decryptRpgMaker, decodeText, unityHeader };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
 <script>
-/* inventory.js —— 把拖进来的文件整理成可浏览的数据模型（无 DOM，可单测）
- * 只认 game/ 目录里的东西，引擎目录（lib/、renpy/）整体忽略。
- */
+/* inventory.js —— 把拖进来的文件整理成可浏览的数据模型（无 DOM，可单测） */
 (function (g) {
   'use strict';
 
@@ -667,9 +703,10 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     video: ['mp4', 'webm', 'ogv', 'mov', 'm4v', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg'],
     audio: ['mp3', 'ogg', 'opus', 'wav', 'flac', 'm4a', 'aac', 'wma', 'mid', 'midi'],
     text: ['txt', 'rpy', 'rpym', 'json', 'csv', 'xml', 'html', 'htm', 'js', 'css',
-      'md', 'ini', 'cfg', 'yaml', 'yml', 'log', 'py', 'sh', 'bat', 'tlog'],
+      'md', 'ini', 'cfg', 'yaml', 'yml', 'log', 'py', 'sh', 'bat', 'tlog', 'lua'],
     script: ['rpyc', 'rpymc'],
     archive: ['rpa', 'zip', '7z', 'rar', 'pak', 'apk', 'xp3', 'arc'],
+    unity: ['assets', 'bundle', 'unity3d', 'resource', 'ress', 'ab', 'bndl', 'assetbundle', 'skins'],
   };
 
   const EXT_KIND = {};
@@ -693,14 +730,20 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     return m[e] || 'application/octet-stream';
   }
 
-  /* 找到 game/ 这一层，返回 {prefix, hasGame} */
+  /* 找到要扫描的目录前缀与游戏名 */
   function locate(paths) {
     for (const p of paths) {
       const m = /^(.*?)\/game\//i.exec(p);
-      if (m) return { prefix: m[1] + '/game/', hasGame: true };
-      if (/^game\//i.test(p)) return { prefix: 'game/', hasGame: true };
+      if (m) return { prefix: m[1] + '/game/', hasGame: true, name: m[1].split('/').filter(Boolean).pop() || '' };
+      if (/^game\//i.test(p)) return { prefix: 'game/', hasGame: true, name: '' };
     }
-    return { prefix: '', hasGame: false };
+    if (paths.length) {
+      const seg = paths[0].split('/')[0];
+      if (paths[0].indexOf('/') > 0 && paths.every((p) => p.split('/')[0] === seg)) {
+        return { prefix: seg + '/', hasGame: false, name: seg };
+      }
+    }
+    return { prefix: '', hasGame: false, name: '' };
   }
 
   async function build(files, report) {
@@ -711,32 +754,34 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     const recs = [];
     const archives = [];
     const scripts = [];
-    const ignored = { engine: 0, outside: 0, other: 0 };
+    const ignored = { engine: 0, outside: 0, other: 0, dirs: {} };
 
     files.forEach((f) => {
       const p = f.path;
-      let rel;
-      if (loc.hasGame) {
-        if (p.indexOf(loc.prefix) !== 0) {
+      let rel = p;
+      if (loc.prefix) {
+        if (p.indexOf(loc.prefix) === 0) rel = p.slice(loc.prefix.length);
+        else if (loc.hasGame) {
           const m = /^(.*?game\/)(.*)$/i.exec(p);
           if (m) rel = m[2];
           else { ignored.outside += 1; return; }
-        } else rel = p.slice(loc.prefix.length);
-        if (!rel) return;
-        if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
-      } else {
-        rel = p;
-        if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
+        }
       }
+      if (!rel) return;
+      if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
       const kind = kindOf(rel);
       const rec = { path: rel, name: baseOf(rel), kind, size: f.file.size || 0, src: { type: 'file', file: f.file } };
-      if (kind === 'other') ignored.other += 1;
+      if (kind === 'other') {
+        ignored.other += 1;
+        const e = extOf(rel) || '(无扩展名)';
+        ignored.dirs[e] = (ignored.dirs[e] || 0) + 1;
+      }
       recs.push(rec);
       if (kind === 'archive' && /\.rpa$/i.test(rel)) archives.push(rec);
       if (kind === 'script') scripts.push(rec);
     });
 
-    /* 解 .rpa 索引，把里面的条目也列出来 */
+    /* 归档 */
     const arcInfo = [];
     for (let i = 0; i < archives.length; i += 1) {
       const a = archives[i];
@@ -758,7 +803,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
       await new Promise((r) => setTimeout(r, 0));
     }
 
-    /* 脚本解析 */
+    /* 脚本 */
     const charDefs = {};
     const lines = [];
     const labels = [];
@@ -770,24 +815,43 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
         const buf = s.src.type === 'file'
           ? new Uint8Array(await s.src.file.arrayBuffer())
           : await g.RenCore.readEntry(s.src.arc, s.src.entry);
-        let tree;
         if (/\.rpyc$/i.test(s.path) || /\.rpymc$/i.test(s.path)) {
-          tree = await g.RenCore.loadRpyc(buf);
+          const res = g.RenCore.analyzeScript(await g.RenCore.loadRpyc(buf), s.path);
+          Object.assign(charDefs, res.chars);
+          for (const ln of res.lines) lines.push(ln);
+          for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
         } else {
           const res = g.RenCore.analyzeRpySource(new TextDecoder('utf-8').decode(buf), s.path);
           Object.assign(charDefs, res.chars);
           for (const ln of res.lines) lines.push(ln);
           for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
-          continue;
         }
-        const res = g.RenCore.analyzeScript(tree, s.path);
-        Object.assign(charDefs, res.chars);
-        for (const ln of res.lines) lines.push(ln);
-        for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
       } catch (err) {
         scriptErrors.push(s.path + '：' + (err.message || err));
       }
       await new Promise((r) => setTimeout(r, 0));
+    }
+
+    /* Unity 识别 */
+    const unity = { detected: false, dataDirs: [], bundles: [], engine: null };
+    const dataDirs = new Set();
+    recs.forEach((r) => {
+      const m = /^(.*_Data)\//i.exec(r.path);
+      if (m) dataDirs.add(m[1]);
+      if (r.kind === 'unity') unity.bundles.push(r);
+    });
+    unity.detected = dataDirs.size > 0 || unity.bundles.length > 0
+      || recs.some((r) => /(^|\/)globalgamemanagers$/i.test(r.path) || /UnityPlayer\.dll$/i.test(r.path));
+    unity.dataDirs = Array.from(dataDirs).slice(0, 8);
+    for (const b of unity.bundles.slice(0, 3)) {
+      try {
+        const bytes = b.src.type === 'file'
+          ? new Uint8Array(await b.src.file.slice(0, 256).arrayBuffer())
+          : (await g.RenCore.readEntry(b.src.arc, b.src.entry)).subarray(0, 256);
+        const hd = g.RenCore.unityHeader(bytes);
+        if (hd && hd.engine && !unity.engine) unity.engine = hd.engine;
+        if (hd && !b.unity) b.unity = hd;
+      } catch (e) { /* 忽略 */ }
     }
 
     /* 角色归并 */
@@ -851,8 +915,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     recs.forEach((r) => { byKind[r.kind] = (byKind[r.kind] || 0) + 1; });
 
     return {
-      rootName: loc.prefix.split('/').filter(Boolean)[0] || '游戏',
+      rootName: loc.name || '游戏',
       hasGame: loc.hasGame,
+      unity,
       records: recs,
       byTag,
       chars: chars.filter((c) => c.images.length || c.lines.length || c.cg.length),
@@ -887,21 +952,16 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     button: 1, bar: 1, menu: 1, logo: 1, title: 1, frame: 1, textbox: 1, window: 1,
   };
 
-  /* 取原始字节（下载用） */
   async function bytesOf(model, rec) {
     if (rec.src.type === 'file') return new Uint8Array(await rec.src.file.arrayBuffer());
     return g.RenCore.readEntry(rec.src.arc, rec.src.entry);
   }
 
-  /* 预览：返回 {type, url?, text?, head?, size} */
+  /* 预览 */
   async function preview(model, rec) {
     const R = g.RenCore;
-    if (rec.src.type === 'file') {
-      if (rec.kind === 'image' || rec.kind === 'video' || rec.kind === 'audio') {
-        return { type: rec.kind, url: URL.createObjectURL(rec.src.file) };
-      }
-    }
     if (rec.kind === 'image' || rec.kind === 'video' || rec.kind === 'audio') {
+      if (rec.src.type === 'file') return { type: rec.kind, url: URL.createObjectURL(rec.src.file) };
       const bytes = await R.readEntry(rec.src.arc, rec.src.entry);
       return { type: rec.kind, url: URL.createObjectURL(new Blob([bytes], { type: mimeOf(rec.name) })) };
     }
@@ -915,17 +975,34 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     if (rec.kind === 'script') {
       return { type: 'none', reason: 'Ren\'Py 编译脚本，不能直接预览；已在「角色」「剧情」页解析' };
     }
+    if (rec.kind === 'unity') {
+      let hd = rec.unity || null;
+      if (!hd) {
+        try {
+          const bytes = rec.src.type === 'file'
+            ? new Uint8Array(await rec.src.file.slice(0, 256).arrayBuffer())
+            : (await R.readEntry(rec.src.arc, rec.src.entry)).subarray(0, 256);
+          hd = R.unityHeader(bytes);
+        } catch (e) { hd = null; }
+      }
+      const info = hd ? (hd.format + (hd.engine ? ' · Unity ' + hd.engine : '') + (hd.version ? ' · v' + hd.version : '')) : '不是标准 UnityFS 包';
+      return {
+        type: 'none',
+        reason: 'Unity 资源包（' + info + '）。里面的贴图/模型需要 AssetRipper 导出，'
+          + '本工具只负责列出和定位文件。',
+      };
+    }
     if (rec.kind === 'archive') {
       return { type: 'none', reason: '归档文件，不能直接预览；已展开到列表里' };
     }
     const bytes = rec.src.type === 'file'
       ? new Uint8Array(await rec.src.file.slice(0, 64).arrayBuffer())
-      : await R.readEntry(rec.src.arc, rec.src.entry);
+      : (await R.readEntry(rec.src.arc, rec.src.entry)).subarray(0, 64);
     const head = Array.from(bytes.subarray(0, 48)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
     return { type: 'none', reason: '不支持预览的文件类型', head };
   }
 
-  g.Inventory = { build, preview, bytesOf, kindOf, mimeOf, tagOf };
+  g.Inventory = { build, preview, bytesOf, kindOf, mimeOf, tagOf, extOf };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -1069,6 +1146,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
         sel: 0,
         query: '',
         listScroll: 0,
+        marked: new Set(),
       });
       ACTIVE = SESSIONS.length - 1;
       $('#loading').hidden = true;
@@ -1258,6 +1336,14 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
         },
         h('div', { class: 'mini' }, h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '' })),
         h('div', { class: 'iname', text: rec.name, title: rec.path }),
+        h('button', {
+          class: 'flag' + (s.marked.has(rec.i) ? ' on' : ''), text: '⚑', title: '标记为有问题，导出时会带上',
+          onclick: (e) => {
+            e.stopPropagation();
+            if (s.marked.has(rec.i)) s.marked.delete(rec.i); else s.marked.add(rec.i);
+            e.currentTarget.classList.toggle('on');
+          },
+        }),
         h('div', { class: 'isize', text: fmtSize(rec.size) }));
         if (rec.kind === 'image') {
           const mini = $('.mini', row);
@@ -1382,10 +1468,131 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
     $('#stat').textContent = s.name + ' · 文件 ' + st.total + ' · 图片 ' + (k.image || 0)
       + ' · 视频 ' + (k.video || 0) + ' · 音频 ' + (k.audio || 0) + ' · 角色 ' + st.chars + ' · 台词 ' + st.lines;
     renderGameTabs();
+    const showBar = !!s;
+    ['#copy', '#export'].forEach((sel) => { if ($(sel)) $(sel).hidden = !showBar; });
+    if ($('#devbtn')) $('#devbtn').hidden = !(showBar && BUILD().mode === 'dev');
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === s.tab));
     const view = $('#view');
     view.innerHTML = '';
     view.append(s.tab === 'browse' ? renderBrowse() : renderStory());
+  }
+
+  /* ------------------------------------------------ 导出与开发信息 */
+  const BUILD = () => window.__BUILD__ || { version: 'dev', mode: 'dev', time: null };
+
+  function buildExport(s) {
+    const m = s.model;
+    return {
+      tool: 'game-asset-browser',
+      version: BUILD().version,
+      mode: BUILD().mode,
+      buildTime: BUILD().time,
+      generatedAt: new Date().toISOString(),
+      userAgent: (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+      game: { name: s.name, rootName: m.rootName, hasGame: m.hasGame },
+      unity: m.unity,
+      stats: m.stats,
+      archives: m.archives,
+      scriptErrors: m.scriptErrors,
+      unknownExtensions: m.stats.ignored.dirs,
+      markedPaths: Array.from(s.marked).map((i) => (m.records[i] || {}).path).filter(Boolean),
+      files: m.records.map((r) => ({
+        path: r.path, size: r.size, kind: r.kind, from: r.from || null, marked: s.marked.has(r.i),
+      })),
+    };
+  }
+
+  function downloadText(name, text, mime) {
+    const url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function listText(s) {
+    const head = ['# ' + s.name + ' 文件清单',
+      '# 版本 ' + BUILD().version + ' (' + BUILD().mode + ')  ' + (BUILD().time || ''),
+      '# 格式：类型\t大小\t路径\t来源\t标记', ''];
+    const body = s.model.records.map((r) => [r.kind, String(r.size), r.path,
+      r.from ? '<- ' + r.from : '', s.marked.has(r.i) ? '[有问题]' : ''].join('\t'));
+    return head.concat(body).join('\n');
+  }
+
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+    }
+    return Promise.resolve(fallbackCopy(txt));
+  }
+
+  function closeModal() {
+    const m = $('#modal');
+    if (!m) return;
+    m.hidden = true;
+    m.innerHTML = '';
+  }
+
+  function showModal(title, bodyEl, buttons) {
+    const box = $('#modal');
+    box.hidden = false;
+    box.innerHTML = '';
+    const bts = h('div', { class: 'mbtns' });
+    (buttons || []).forEach((b) => bts.append(h('button', { class: 'btn', text: b.label, onclick: b.action })));
+    bts.append(h('button', { class: 'btn', text: '关闭', onclick: closeModal }));
+    box.append(h('div', { class: 'mbox' },
+      h('div', { class: 'mhead' }, h('b', { text: title }), h('button', { class: 'hbtn', text: '✕', onclick: closeModal })),
+      h('div', { class: 'mbody' }, bodyEl), bts));
+    box.onclick = (e) => { if (e.target === box) closeModal(); };
+  }
+
+  function openDev() {
+    const s = cur();
+    if (!s) return;
+    const m = s.model;
+    const info = {
+      build: BUILD(),
+      game: s.name,
+      文件总数: m.stats.total,
+      类型统计: m.stats.byKind,
+      Unity: m.unity,
+      归档: m.archives,
+      脚本错误: m.scriptErrors,
+      无法识别的扩展名: m.stats.ignored.dirs,
+      标记数: s.marked.size,
+    };
+    const body = h('div', null,
+      h('h3', { text: '概览' }),
+      h('pre', { text: JSON.stringify(info, null, 2) }),
+      h('h3', { text: '操作' }),
+      h('div', { class: 'hint', text: '「复制列表」把文件清单复制到剪贴板（类型 / 大小 / 路径 / 来源 / 标记）；'
+        + '「导出清单」下载 JSON，包含完整文件列表、无法识别的扩展名、Unity 识别结果和标记文件。' }));
+    showModal('开发信息', body, [
+      { label: '复制列表', action: () => copyText(listText(s)) },
+      { label: '导出清单 JSON', action: () => downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json') },
+    ]);
+  }
+
+  function listName(s, ext) {
+    const safe = s.name.replace(/[\\/:*?"<>|]/g, '_');
+    const d = new Date();
+    const stamp = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2)
+      + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
+    return safe + '-清单-' + stamp + '.' + ext;
   }
 
   /* ------------------------------------------------ 键盘 */
@@ -1496,6 +1703,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
 
     $('#pick').addEventListener('click', pickDir);
     $('#pick-file').addEventListener('click', pickFiles);
+    if ($('#copy')) $('#copy').addEventListener('click', () => { const s = cur(); if (s) copyText(listText(s)); });
+    if ($('#export')) $('#export').addEventListener('click', () => {
+      const s = cur();
+      if (s) downloadText(listName(s, 'json'), JSON.stringify(buildExport(s), null, 2), 'application/json');
+    });
+    if ($('#devbtn')) $('#devbtn').addEventListener('click', openDev);
     document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
       const s = cur();
       if (!s) return;
