@@ -1,4 +1,4 @@
-/* app.js —— 界面与交互：左侧文件列表 + 右侧预览，键盘翻页 */
+/* app.js —— 多标签页 + 左侧列表 / 右侧预览 + 键盘翻页 */
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s);
@@ -22,16 +22,16 @@
     return el;
   };
 
-  let MODEL = null;
-  let TAB = 'browse';
-  let QUERY = '';
-  const S = { mode: 'chars', charId: null, filter: 'all', sel: 0, list: [] };
-  let videoShown = false;
+  const SESSIONS = [];
+  let ACTIVE = -1;
+  let BUSY = false;
   const urlCache = new Map();
   let VIEW = null;
 
   const KIND_LABEL = { image: '图片', video: '视频', audio: '音频', text: '文本', script: '脚本', archive: '归档', other: '其他' };
   const FILTERS = ['all', 'image', 'video', 'audio', 'text', 'script', 'archive', 'other'];
+
+  const cur = () => SESSIONS[ACTIVE] || null;
 
   /* ------------------------------------------------ 文件收集 */
   async function walkHandle(handle, prefix, out) {
@@ -81,36 +81,137 @@
     return snap.files.map((f) => ({ path: f.name, file: f }));
   }
 
-  /* ------------------------------------------------ 数据 */
-  const charsWithContent = () => MODEL.chars.filter((c) => c.images.length || c.lines.length);
-
-  function currentChar() {
-    const list = charsWithContent();
-    return list.find((c) => c.id === S.charId) || list[0] || null;
+  /* ------------------------------------------------ 会话 */
+  function showBusy(msg) {
+    $('#drop').hidden = true;
+    $('#view').hidden = true;
+    $('#games').hidden = true;
+    $('#tabs').hidden = true;
+    $('#err').hidden = true;
+    $('#loading').hidden = false;
+    $('#stage').textContent = msg || '准备中…';
+    $('#progbar i').style.width = '0%';
   }
 
-  function buildList() {
-    if (S.mode === 'chars') {
-      const c = currentChar();
-      if (!c) return [];
-      const ids = c.images.concat(c.cg.filter((i) => c.images.indexOf(i) < 0));
-      return ids.map((i) => MODEL.records[i]);
+  function report(msg, frac) {
+    $('#stage').textContent = msg;
+    $('#progbar i').style.width = Math.round((frac || 0) * 100) + '%';
+  }
+
+  function fail(msg) {
+    $('#loading').hidden = true;
+    $('#view').hidden = false;
+    const err = $('#err');
+    err.hidden = false;
+    err.textContent = msg;
+    if (SESSIONS.length) render();
+  }
+
+  async function addSession(files) {
+    if (BUSY) return;
+    if (!files || !files.length) {
+      fail('没有拿到文件。拖入含 game 目录的那一层，或点「选择文件夹」。');
+      return;
     }
-    return MODEL.records.filter((r) => (S.filter === 'all' || r.kind === S.filter)
-      && (!QUERY || r.name.toLowerCase().indexOf(QUERY) >= 0));
+    BUSY = true;
+    showBusy('准备中…');
+    try {
+      const model = await window.Inventory.build(files, report);
+      if (!model.records.length) {
+        fail('没有找到 game 目录里的文件。请选游戏根目录（含 game 子目录的那一层）。');
+        return;
+      }
+      const hasChars = model.chars.some((c) => c.images.length || c.lines.length);
+      let name = model.rootName;
+      if (!name || name === 'game' || name === '游戏') name = '游戏 ' + (SESSIONS.length + 1);
+      const dup = SESSIONS.filter((x) => x.name === name).length;
+      if (dup) name = name + ' (' + (dup + 1) + ')';
+      SESSIONS.push({
+        id: 'g' + (SESSIONS.length + 1) + '-' + Date.now().toString(36),
+        name,
+        model,
+        tab: 'browse',
+        mode: hasChars ? 'chars' : 'all',
+        charId: null,
+        filter: 'all',
+        sel: 0,
+        query: '',
+        listScroll: 0,
+      });
+      ACTIVE = SESSIONS.length - 1;
+      $('#loading').hidden = true;
+      render();
+    } catch (err) {
+      console.error(err);
+      fail('解析失败：' + (err && err.message ? err.message : err));
+    } finally {
+      BUSY = false;
+    }
   }
 
-  function visibleFilters() {
-    const c = MODEL.stats.byKind;
-    return FILTERS.filter((f) => f === 'all' || c[f]);
+  function closeSession(idx) {
+    const s = SESSIONS[idx];
+    if (s) {
+      Array.from(urlCache.keys()).forEach((k) => {
+        if (k.indexOf(s.id + ':') === 0) {
+          try { URL.revokeObjectURL(urlCache.get(k)); } catch (e) { /* ignore */ }
+          urlCache.delete(k);
+        }
+      });
+    }
+    SESSIONS.splice(idx, 1);
+    if (!SESSIONS.length) {
+      ACTIVE = -1;
+      $('#games').hidden = true;
+      $('#tabs').hidden = true;
+      $('#view').hidden = true;
+      $('#drop').hidden = false;
+      $('#stat').textContent = '把游戏文件夹拖进来';
+      return;
+    }
+    if (ACTIVE >= SESSIONS.length) ACTIVE = SESSIONS.length - 1;
+    else if (ACTIVE > idx) ACTIVE -= 1;
+    render();
+  }
+
+  function activate(idx) {
+    const s = cur();
+    if (s && VIEW && VIEW.listBox) s.listScroll = VIEW.listBox.scrollTop;
+    ACTIVE = idx;
+    render();
+  }
+
+  /* ------------------------------------------------ 标签条 */
+  function renderGameTabs() {
+    const bar = $('#games');
+    bar.hidden = false;
+    bar.innerHTML = '';
+    SESSIONS.forEach((s, i) => {
+      const tab = h('div', {
+        class: 'gtab' + (i === ACTIVE ? ' on' : ''),
+        onclick: () => activate(i),
+        title: s.name,
+      },
+      h('span', { class: 'gname', text: s.name }),
+      h('span', { class: 'gcount', text: s.model.records.length + '' }),
+      h('span', {
+        class: 'x', text: '✕',
+        onclick: (e) => { e.stopPropagation(); closeSession(i); },
+      }));
+      bar.append(tab);
+    });
+    bar.append(h('button', { id: 'addgame', text: '＋ 加游戏', onclick: () => pickDir() }));
   }
 
   /* ------------------------------------------------ 预览 */
-  async function previewOf(rec) {
+  function cacheKey(s, rec) { return s.id + ':' + rec.i; }
+
+  async function previewOf(s, rec) {
     if (!rec) return null;
-    if (urlCache.has(rec.i)) return { type: rec.kind, url: urlCache.get(rec.i) };
-    const p = await window.Inventory.preview(MODEL, rec);
-    if (p.url) urlCache.set(rec.i, p.url);
+    const key = cacheKey(s, rec);
+    if (urlCache.has(key)) return { type: rec.kind, url: urlCache.get(key) };
+    const p = await window.Inventory.preview(s.model, rec);
+    if (p.url) urlCache.set(key, p.url);
     return p;
   }
 
@@ -121,15 +222,15 @@
     return (n / 1048576).toFixed(1) + ' MB';
   }
 
-  /* 下载到浏览器默认下载目录 */
   async function download(rec) {
-    if (!rec) return;
+    const s = cur();
+    if (!s || !rec) return;
     let url;
-    const p = await previewOf(rec);
+    const p = await previewOf(s, rec);
     if (p && p.url) {
       url = p.url;
     } else {
-      const bytes = await window.Inventory.bytesOf(MODEL, rec);
+      const bytes = await window.Inventory.bytesOf(s.model, rec);
       url = URL.createObjectURL(new Blob([bytes], { type: window.Inventory.mimeOf(rec.name) }));
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
@@ -141,25 +242,49 @@
     a.remove();
   }
 
+  /* ------------------------------------------------ 数据视图 */
+  const charsWithContent = (s) => s.model.chars.filter((c) => c.images.length || c.lines.length);
+
+  function currentChar(s) {
+    const list = charsWithContent(s);
+    return list.find((c) => c.id === s.charId) || list[0] || null;
+  }
+
+  function buildList(s) {
+    if (s.mode === 'chars') {
+      const c = currentChar(s);
+      if (!c) return [];
+      const ids = c.images.concat(c.cg.filter((i) => c.images.indexOf(i) < 0));
+      return ids.map((i) => s.model.records[i]);
+    }
+    return s.model.records.filter((r) => (s.filter === 'all' || r.kind === s.filter)
+      && (!s.query || r.name.toLowerCase().indexOf(s.query) >= 0));
+  }
+
+  function visibleFilters(s) {
+    const c = s.model.stats.byKind;
+    return FILTERS.filter((f) => f === 'all' || c[f]);
+  }
+
   /* ------------------------------------------------ 浏览页 */
   function renderBrowse() {
+    const s = cur();
     const wrap = h('div', { class: 'browse' });
     const side = h('aside', { class: 'side' });
     const chips = h('div', { class: 'chips' });
     const search = h('input', { class: 'search', placeholder: '搜索文件…' });
-    search.value = QUERY;
+    search.value = s.query;
     const listBox = h('div', { class: 'list' });
     const pane = h('section', { class: 'pane' });
     side.append(chips, search, listBox);
     wrap.append(side, pane);
-    VIEW = { wrap, chips, search, listBox, pane };
+    VIEW = { listBox, pane };
 
     const rebuild = () => {
       buildChips();
-      S.list = buildList();
-      if (S.sel >= S.list.length) S.sel = Math.max(0, S.list.length - 1);
+      s.list = buildList(s);
+      if (s.sel >= s.list.length) s.sel = Math.max(0, s.list.length - 1);
       fillList();
-      paintList();
       paintPane();
     };
 
@@ -167,87 +292,84 @@
       chips.innerHTML = '';
       const row0 = h('div', { class: 'chiprow' });
       row0.append(
-        h('button', { class: 'chip' + (S.mode === 'chars' ? ' on' : ''), onclick: () => { S.mode = 'chars'; S.charId = null; S.sel = 0; rebuild(); } }, '按角色浏览'),
-        h('button', { class: 'chip' + (S.mode === 'all' ? ' on' : ''), onclick: () => { S.mode = 'all'; S.sel = 0; rebuild(); } }, '全部文件'),
+        h('button', { class: 'chip' + (s.mode === 'chars' ? ' on' : ''), onclick: () => { s.mode = 'chars'; s.sel = 0; rebuild(); } }, '按角色浏览'),
+        h('button', { class: 'chip' + (s.mode === 'all' ? ' on' : ''), onclick: () => { s.mode = 'all'; s.sel = 0; rebuild(); } }, '全部文件'),
       );
       chips.append(row0);
-      if (S.mode === 'chars') {
-        const list = charsWithContent();
+      if (s.mode === 'chars') {
         const row = h('div', { class: 'chiprow' });
-        list.forEach((c) => row.append(h('button', {
-          class: 'chip' + (c.id === (currentChar() || {}).id ? ' on' : ''),
-          onclick: () => { S.charId = c.id; S.sel = 0; rebuild(); },
+        charsWithContent(s).forEach((c) => row.append(h('button', {
+          class: 'chip' + (c.id === (currentChar(s) || {}).id ? ' on' : ''),
+          onclick: () => { s.charId = c.id; s.sel = 0; rebuild(); },
         }, c.name + ' · ' + c.images.length)));
         chips.append(h('div', { class: 'chiphdr', text: '角色（← → 切换）' }), row);
       } else {
         const row = h('div', { class: 'chiprow' });
-        visibleFilters().forEach((f) => row.append(h('button', {
-          class: 'chip' + (S.filter === f ? ' on' : ''),
-          onclick: () => { S.filter = f; S.sel = 0; rebuild(); },
-        }, (f === 'all' ? '全部 ' + MODEL.records.length : KIND_LABEL[f] + ' ' + MODEL.stats.byKind[f]))));
+        visibleFilters(s).forEach((f) => row.append(h('button', {
+          class: 'chip' + (s.filter === f ? ' on' : ''),
+          onclick: () => { s.filter = f; s.sel = 0; rebuild(); },
+        }, (f === 'all' ? '全部 ' + s.model.records.length : KIND_LABEL[f] + ' ' + s.model.stats.byKind[f]))));
         chips.append(h('div', { class: 'chiphdr', text: '类型（← → 切换）' }), row);
       }
     };
 
     const fillList = () => {
       listBox.innerHTML = '';
-      if (!S.list.length) {
+      if (!s.list.length) {
         listBox.append(h('div', { class: 'note', text: '这里没有文件。' }));
         return;
       }
-      S.list.forEach((rec, i) => {
-        const row = h('div', { class: 'item', 'data-i': i, onclick: () => { S.sel = i; paintList(); paintPane(); } },
-          h('div', { class: 'mini' }, h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '' })),
-          h('div', { class: 'iname', text: rec.name, title: rec.path }),
-          h('div', { class: 'isize', text: fmtSize(rec.size) }));
+      s.list.forEach((rec, i) => {
+        const row = h('div', {
+          class: 'item' + (i === s.sel ? ' on' : ''), 'data-i': i,
+          onclick: () => { s.sel = i; selectRow(i); paintPane(); },
+        },
+        h('div', { class: 'mini' }, h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '' })),
+        h('div', { class: 'iname', text: rec.name, title: rec.path }),
+        h('div', { class: 'isize', text: fmtSize(rec.size) }));
         if (rec.kind === 'image') {
           const mini = $('.mini', row);
-          const im = h('img', { loading: 'lazy', alt: rec.name });
-          previewOf(rec).then((p) => { if (p && p.url) { im.src = p.url; mini.innerHTML = ''; mini.append(im); } }).catch(() => {});
+          previewOf(s, rec).then((p) => { if (p && p.url) { mini.innerHTML = ''; mini.append(h('img', { loading: 'lazy', src: p.url, alt: rec.name })); } }).catch(() => {});
         }
         listBox.append(row);
       });
+      listBox.scrollTop = s.listScroll || 0;
     };
 
-    const paintList = () => {
-      Array.from(listBox.children).forEach((el, i) => {
-        if (!el.classList) return;
-        el.classList.toggle('on', i === S.sel);
-        if (i === S.sel && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
-      });
+    const selectRow = (i) => {
+      Array.from(listBox.children).forEach((el, j) => el.classList && el.classList.toggle('on', j === i));
+      const el = listBox.children[i];
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     };
 
     const paintPane = () => {
       pane.innerHTML = '';
-      const rec = S.list[S.sel];
+      const rec = s.list[s.sel];
       if (!rec) {
         pane.append(h('div', { class: 'note', text: '没有可预览的文件。' }));
         return;
       }
+      const c = s.mode === 'chars' ? currentChar(s) : null;
       const bar = h('div', { class: 'toolbar' },
+        h('span', { class: 'idx', text: (c ? '［' + c.name + '］ ' : '') + (s.sel + 1) + ' / ' + s.list.length }),
         h('div', { class: 'tinfo' },
           h('b', { text: rec.name }),
           h('span', { class: 'dim', text: '  ' + rec.path + (rec.from ? '  ← ' + rec.from : '') + '  ' + fmtSize(rec.size) })),
         h('button', { class: 'btn', text: '下载', onclick: () => download(rec) }));
       const body = h('div', { class: 'stage' }, h('div', { class: 'ph', text: '读取中…' }));
-      const nav = h('div', { class: 'hint', text: '↑ ↓ 切换文件　← → 切换角色　D 下载' });
-      pane.append(bar, body, nav);
-
-      const idx = h('span', {
-        class: 'idx',
-        text: (S.mode === 'chars' && currentChar() ? '［' + currentChar().name + '］ ' : '') + (S.sel + 1) + ' / ' + S.list.length,
+      const hint = h('div', {
+        class: 'hint',
+        text: s.mode === 'chars'
+          ? '↑ ↓ 切换文件　← → 切换角色　PageUp/Down 翻页　D 下载'
+          : '↑ ↓ 切换文件　← → 切换类型　PageUp/Down 翻页　D 下载',
       });
-      bar.insertBefore(idx, bar.firstChild);
-
-      previewOf(rec).then((p) => {
+      pane.append(bar, body, hint);
+      previewOf(s, rec).then((p) => {
         body.innerHTML = '';
-        if (!p) { body.append(h('div', { class: 'nope' }, h('b', { text: '打不开' }))); return; }
+        if (!p) return;
         if (p.type === 'image') body.append(h('img', { src: p.url, alt: rec.name }));
-        else if (p.type === 'video') {
-          const v = h('video', { src: p.url, controls: 'controls' });
-          body.append(v);
-          if (videoShown) v.play && v.play().catch(() => {});
-        } else if (p.type === 'audio') body.append(h('audio', { src: p.url, controls: 'controls' }));
+        else if (p.type === 'video') body.append(h('video', { src: p.url, controls: 'controls' }));
+        else if (p.type === 'audio') body.append(h('audio', { src: p.url, controls: 'controls' }));
         else if (p.type === 'text') body.append(h('pre', { text: p.text + (p.truncated ? '\n\n…（已截断）' : '') }));
         else body.append(h('div', { class: 'nope' },
           h('b', { text: p.reason || '不支持该文件' }), p.head ? h('code', { text: p.head }) : null));
@@ -258,99 +380,22 @@
     };
 
     search.addEventListener('input', (e) => {
-      QUERY = e.target.value.trim().toLowerCase();
-      S.sel = 0;
-      S.list = buildList();
-      fillList(); paintList(); paintPane();
+      s.query = e.target.value.trim().toLowerCase();
+      s.sel = 0;
+      s.list = buildList(s);
+      fillList();
+      paintPane();
     });
 
     rebuild();
     return wrap;
   }
 
-  /* ------------------------------------------------ 键盘 */
-  function move(dir) {
-    if (!S.list.length) return;
-    S.sel = Math.min(S.list.length - 1, Math.max(0, S.sel + dir));
-    if (!VIEW) return;
-    VIEW.listBox.children[S.sel] && VIEW.listBox.children[S.sel].scrollIntoView
-      && VIEW.listBox.children[S.sel].scrollIntoView({ block: 'nearest' });
-    Array.from(VIEW.listBox.children).forEach((el, i) => el.classList && el.classList.toggle('on', i === S.sel));
-    const rec = S.list[S.sel];
-    const pane = VIEW.pane;
-    pane.innerHTML = '';
-    const bar = h('div', { class: 'toolbar' },
-      h('span', {
-        class: 'idx',
-        text: (S.mode === 'chars' && currentChar() ? '［' + currentChar().name + '］ ' : '') + (S.sel + 1) + ' / ' + S.list.length,
-      }),
-      h('div', { class: 'tinfo' },
-        h('b', { text: rec.name }),
-        h('span', { class: 'dim', text: '  ' + rec.path + (rec.from ? '  ← ' + rec.from : '') + '  ' + fmtSize(rec.size) })),
-      h('button', { class: 'btn', text: '下载', onclick: () => download(rec) }));
-    const body = h('div', { class: 'stage' }, h('div', { class: 'ph', text: '读取中…' }));
-    const hint = h('div', { class: 'hint', text: '↑ ↓ 切换文件　← → 切换角色　D 下载' });
-    pane.append(bar, body, hint);
-    previewOf(rec).then((p) => {
-      body.innerHTML = '';
-      if (!p) return;
-      if (p.type === 'image') body.append(h('img', { src: p.url, alt: rec.name }));
-      else if (p.type === 'video') body.append(h('video', { src: p.url, controls: 'controls' }));
-      else if (p.type === 'audio') body.append(h('audio', { src: p.url, controls: 'controls' }));
-      else if (p.type === 'text') body.append(h('pre', { text: p.text + (p.truncated ? '\n\n…（已截断）' : '') }));
-      else body.append(h('div', { class: 'nope' }, h('b', { text: p.reason || '不支持该文件' }), p.head ? h('code', { text: p.head }) : null));
-    }).catch(() => {});
-  }
-
-  function cycleChar(dir) {
-    if (!VIEW) return;
-    if (S.mode === 'chars') {
-      const list = charsWithContent();
-      if (list.length < 2) return;
-      const i = Math.max(0, list.findIndex((c) => c.id === currentChar().id));
-      S.charId = list[(i + dir + list.length) % list.length].id;
-      S.sel = 0;
-      rerenderBrowse();
-    } else {
-      const fs = visibleFilters();
-      if (fs.length < 2) return;
-      const i = Math.max(0, fs.indexOf(S.filter));
-      S.filter = fs[(i + dir + fs.length) % fs.length];
-      S.sel = 0;
-      rerenderBrowse();
-    }
-  }
-
-  function rerenderBrowse() {
-    if (TAB !== 'browse') return;
-    const view = $('#view');
-    view.innerHTML = '';
-    view.append(renderBrowse());
-  }
-
-  function onKey(e) {
-    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) {
-      if (e.key === 'Escape') e.target.blur();
-      return;
-    }
-    if (TAB !== 'browse') return;
-    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
-    if (keys.indexOf(e.key) >= 0) e.preventDefault();
-    if (e.key === 'ArrowDown') move(1);
-    else if (e.key === 'ArrowUp') move(-1);
-    else if (e.key === 'PageDown') move(8);
-    else if (e.key === 'PageUp') move(-8);
-    else if (e.key === 'Home') { S.sel = 0; move(0); }
-    else if (e.key === 'End') { S.sel = S.list.length - 1; move(0); }
-    else if (e.key === 'ArrowRight') cycleChar(1);
-    else if (e.key === 'ArrowLeft') cycleChar(-1);
-    else if (e.key === 'd' || e.key === 'D') download(S.list[S.sel]);
-  }
-
   /* ------------------------------------------------ 剧情页 */
   function renderStory() {
+    const s = cur();
     const wrap = h('div', { class: 'view' });
-    if (!MODEL.lines.length) {
+    if (!s.model.lines.length) {
       wrap.append(h('div', { class: 'note', text: '没有解析到台词。' }));
       return wrap;
     }
@@ -359,20 +404,21 @@
     const chips = h('div', { class: 'chips' });
     const list = h('div', { class: 'story' });
     const search = h('input', { class: 'search', placeholder: '搜索台词或角色…' });
-    search.value = QUERY;
+    search.value = s.query;
 
     const paint = () => {
       chips.innerHTML = '';
       chips.append(h('button', { class: 'chip' + (who === null ? ' on' : ''), onclick: () => { who = null; shown = 400; paint(); } }, '全部'));
-      MODEL.chars.filter((c) => c.lines.length).slice(0, 40).forEach((c) => chips.append(h('button', {
-        class: 'chip' + (who === c.id ? ' on' : ''), onclick: () => { who = c.id; shown = 400; paint(); },
+      s.model.chars.filter((c) => c.lines.length).slice(0, 40).forEach((c) => chips.append(h('button', {
+        class: 'chip' + (who === c.id ? ' on' : ''),
+        onclick: () => { who = c.id; shown = 400; paint(); },
       }, c.name)));
       list.innerHTML = '';
       let last = null;
       let n = 0;
-      for (const ln of MODEL.lines) {
+      for (const ln of s.model.lines) {
         if (who && ln.charId !== who) continue;
-        if (QUERY && ln.text.toLowerCase().indexOf(QUERY) < 0 && (ln.name || '').toLowerCase().indexOf(QUERY) < 0) continue;
+        if (s.query && ln.text.toLowerCase().indexOf(s.query) < 0 && (ln.name || '').toLowerCase().indexOf(s.query) < 0) continue;
         if (n >= shown) break;
         if (ln.label && ln.label !== last) { list.append(h('h3', { class: 'label', text: ln.label })); last = ln.label; }
         list.append(h('div', { class: 'line' },
@@ -383,7 +429,7 @@
       if (n >= shown) list.append(h('button', { class: 'more', onclick: () => { shown += 400; paint(); } }, '加载更多'));
       if (!n) list.append(h('div', { class: 'note', text: '没有匹配的台词。' }));
     };
-    search.addEventListener('input', (e) => { QUERY = e.target.value.trim().toLowerCase(); shown = 400; paint(); });
+    search.addEventListener('input', (e) => { s.query = e.target.value.trim().toLowerCase(); shown = 400; paint(); });
     wrap.append(search, chips, list);
     paint();
     return wrap;
@@ -391,111 +437,142 @@
 
   /* ------------------------------------------------ 渲染 */
   function render() {
+    const s = cur();
+    if (!s) return;
     $('#drop').hidden = true;
     $('#loading').hidden = true;
+    $('#err').hidden = true;
+    $('#games').hidden = false;
     $('#tabs').hidden = false;
     $('#view').hidden = false;
-    const s = MODEL.stats;
-    const k = s.byKind || {};
-    $('#stat').textContent = MODEL.rootName + ' · 文件 ' + s.total + ' · 图片 ' + (k.image || 0)
-      + ' · 视频 ' + (k.video || 0) + ' · 音频 ' + (k.audio || 0) + ' · 角色 ' + s.chars + ' · 台词 ' + s.lines;
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
+    const st = s.model.stats;
+    const k = st.byKind || {};
+    $('#stat').textContent = s.name + ' · 文件 ' + st.total + ' · 图片 ' + (k.image || 0)
+      + ' · 视频 ' + (k.video || 0) + ' · 音频 ' + (k.audio || 0) + ' · 角色 ' + st.chars + ' · 台词 ' + st.lines;
+    renderGameTabs();
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === s.tab));
     const view = $('#view');
     view.innerHTML = '';
-    view.append(TAB === 'browse' ? renderBrowse() : renderStory());
+    view.append(s.tab === 'browse' ? renderBrowse() : renderStory());
   }
 
-  /* ------------------------------------------------ 载入 */
-  function fail(msg) {
-    $('#loading').hidden = true;
-    const err = $('#err');
-    err.hidden = false;
-    err.textContent = msg;
+  /* ------------------------------------------------ 键盘 */
+  function move(dir) {
+    const s = cur();
+    if (!s || !s.list || !s.list.length || !VIEW) return;
+    s.sel = Math.min(s.list.length - 1, Math.max(0, s.sel + dir));
+    Array.from(VIEW.listBox.children).forEach((el, i) => el.classList && el.classList.toggle('on', i === s.sel));
+    const el = VIEW.listBox.children[s.sel];
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    const fakeClick = el && el.click;
+    if (fakeClick) el.click();
   }
 
-  async function loadFiles(files) {
-    if (!files || !files.length) {
-      fail('没有拿到文件。拖入含 game 目录的那一层，或点「选择文件夹」。');
+  function cycleChar(dir) {
+    const s = cur();
+    if (!s) return;
+    if (s.mode === 'chars') {
+      const list = charsWithContent(s);
+      if (list.length < 2) return;
+      const now = currentChar(s);
+      const i = Math.max(0, list.findIndex((c) => now && c.id === now.id));
+      s.charId = list[(i + dir + list.length) % list.length].id;
+      s.sel = 0;
+      render();
+    } else {
+      const fs = visibleFilters(s);
+      if (fs.length < 2) return;
+      const i = Math.max(0, fs.indexOf(s.filter));
+      s.filter = fs[(i + dir + fs.length) % fs.length];
+      s.sel = 0;
+      render();
+    }
+  }
+
+  function onKey(e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) {
+      if (e.key === 'Escape') e.target.blur();
       return;
     }
-    $('#drop').hidden = true;
-    $('#err').hidden = true;
-    $('#loading').hidden = false;
-    const bar = $('#progbar i');
-    const stage = $('#stage');
-    const report = (msg, frac) => {
-      stage.textContent = msg;
-      bar.style.width = Math.round((frac || 0) * 100) + '%';
-    };
-    try {
-      MODEL = await window.Inventory.build(files, report);
-      if (!MODEL.records.length) {
-        fail('没有找到 game 目录里的文件。请选游戏根目录（含 game 子目录的那一层）。');
-        return;
-      }
-      TAB = 'browse';
-      QUERY = '';
-      S.mode = charsWithContent().length ? 'chars' : 'all';
-      S.charId = null;
-      S.filter = 'all';
-      S.sel = 0;
-      $('#reset').hidden = false;
-      render();
-    } catch (err) {
-      console.error(err);
-      fail('解析失败：' + (err && err.message ? err.message : err));
+    const s = cur();
+    if (!s || s.tab !== 'browse') return;
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+    if (keys.indexOf(e.key) >= 0) e.preventDefault();
+    if (e.key === 'ArrowDown') move(1);
+    else if (e.key === 'ArrowUp') move(-1);
+    else if (e.key === 'PageDown') move(8);
+    else if (e.key === 'PageUp') move(-8);
+    else if (e.key === 'Home') { s.sel = 0; move(0); }
+    else if (e.key === 'End') { s.sel = s.list.length - 1; move(0); }
+    else if (e.key === 'ArrowRight') cycleChar(1);
+    else if (e.key === 'ArrowLeft') cycleChar(-1);
+    else if (e.key === 'd' || e.key === 'D') download(s.list[s.sel]);
+  }
+
+  /* ------------------------------------------------ 载入入口 */
+  let pickEl = null;
+  function pickDir() {
+    if (!pickEl) {
+      pickEl = document.createElement('input');
+      pickEl.type = 'file';
+      pickEl.webkitdirectory = true;
+      pickEl.multiple = true;
+      pickEl.style.display = 'none';
+      document.body.append(pickEl);
+      pickEl.addEventListener('change', () => {
+        const out = [];
+        for (const f of pickEl.files) out.push({ path: f.webkitRelativePath || f.name, file: f });
+        addSession(out);
+        pickEl.value = '';
+      });
     }
+    pickEl.click();
+  }
+
+  function pickFiles() {
+    const one = document.createElement('input');
+    one.type = 'file';
+    one.multiple = true;
+    one.addEventListener('change', () => {
+      const out = [];
+      for (const f of one.files) out.push({ path: f.name, file: f });
+      addSession(out);
+    });
+    one.click();
   }
 
   function wire() {
-    const drop = $('#drop');
-    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
-      e.preventDefault(); e.stopPropagation(); drop.classList.add('over');
-    }));
-    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
-      e.preventDefault(); e.stopPropagation(); drop.classList.remove('over');
-    }));
-    drop.addEventListener('drop', (e) => {
+    document.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (SESSIONS.length) $('#drophint').hidden = false;
+      else $('#drop').classList.add('over');
+    });
+    document.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget == null) {
+        $('#drophint').hidden = true;
+        $('#drop').classList.remove('over');
+      }
+    });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('#drophint').hidden = true;
+      $('#drop').classList.remove('over');
       let snap;
       try { snap = snapshot(e.dataTransfer); } catch (err) { fail('拖拽读取失败，请改用「选择文件夹」'); return; }
-      collect(snap).then(loadFiles).catch((err) => fail('拖拽读取失败：' + (err.message || err) + '。请改用「选择文件夹」。'));
+      collect(snap).then(addSession).catch((err) => fail('拖拽读取失败：' + (err.message || err) + '。请改用「选择文件夹」。'));
     });
 
-    const pick = document.createElement('input');
-    pick.type = 'file';
-    pick.webkitdirectory = true;
-    pick.multiple = true;
-    pick.style.display = 'none';
-    document.body.append(pick);
-    pick.addEventListener('change', () => {
-      const out = [];
-      for (const f of pick.files) out.push({ path: f.webkitRelativePath || f.name, file: f });
-      loadFiles(out);
-    });
-    $('#pick').addEventListener('click', () => pick.click());
-    $('#pick-file').addEventListener('click', () => {
-      const one = document.createElement('input');
-      one.type = 'file';
-      one.multiple = true;
-      one.addEventListener('change', () => {
-        const out = [];
-        for (const f of one.files) out.push({ path: f.name, file: f });
-        loadFiles(out);
-      });
-      one.click();
-    });
-
+    $('#pick').addEventListener('click', pickDir);
+    $('#pick-file').addEventListener('click', pickFiles);
     document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
-      TAB = b.dataset.t;
-      QUERY = '';
+      const s = cur();
+      if (!s) return;
+      s.tab = b.dataset.t;
       render();
     }));
-    $('#reset').addEventListener('click', () => location.reload());
-    window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('drop', (e) => e.preventDefault());
     document.addEventListener('keydown', onKey);
   }
 
   document.addEventListener('DOMContentLoaded', wire);
-  window.RenApp = { load: loadFiles, state: S, download: (r) => download(r) };
+  window.RenApp = { load: addSession, sessions: SESSIONS };
 })();
