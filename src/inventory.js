@@ -229,6 +229,12 @@
     button: 1, bar: 1, menu: 1, logo: 1, title: 1, frame: 1, textbox: 1, window: 1,
   };
 
+  /* 取原始字节（下载用） */
+  async function bytesOf(model, rec) {
+    if (rec.src.type === 'file') return new Uint8Array(await rec.src.file.arrayBuffer());
+    return g.RenCore.readEntry(rec.src.arc, rec.src.entry);
+  }
+
   /* 预览：返回 {type, url?, text?, head?, size} */
   async function preview(model, rec) {
     const R = g.RenCore;
@@ -261,5 +267,5 @@
     return { type: 'none', reason: '不支持预览的文件类型', head };
   }
 
-  g.Inventory = { build, preview, kindOf, mimeOf, tagOf };
+  g.Inventory = { build, preview, bytesOf, kindOf, mimeOf, tagOf };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

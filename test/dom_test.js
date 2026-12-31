@@ -1,4 +1,4 @@
-/* 页面级测试：jsdom 跑真实成品 HTML，喂 JustBros 测试游戏 */
+/* 页面级测试：jsdom 跑成品 HTML，验证浏览页、键盘、下载、剧情 */
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require(process.env.JSDOM_PATH || '/tmp/domtest/node_modules/jsdom');
@@ -6,19 +6,17 @@ const { JSDOM } = require(process.env.JSDOM_PATH || '/tmp/domtest/node_modules/j
 const html = fs.readFileSync(path.join(__dirname, '..', 'dist', '游戏素材浏览器.html'), 'utf8');
 const ROOT = '/tmp/justbros/JustBros-2.28-pc';
 let n = 0;
+const downloads = [];
 
 const dom = new JSDOM(html, {
-  runScripts: 'dangerously',
-  url: 'file:///app.html',
-  pretendToBeVisual: true,
+  runScripts: 'dangerously', url: 'file:///app.html', pretendToBeVisual: true,
   beforeParse(w) {
     w.DecompressionStream = DecompressionStream;
-    w.TextDecoder = TextDecoder;
-    w.TextEncoder = TextEncoder;
-    w.Blob = Blob;
-    w.File = File;
+    w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder;
+    w.Blob = Blob; w.File = File;
     w.URL.createObjectURL = () => 'blob:test/' + (++n);
     w.URL.revokeObjectURL = () => {};
+    w.HTMLAnchorElement.prototype.click = function () { downloads.push({ href: this.href, name: this.download }); };
     w.alert = (m) => console.log('ALERT:', m);
   },
 });
@@ -39,30 +37,35 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   await wait(200);
   const doc = dom.window.document;
-  console.log('拖拽区:', !!doc.querySelector('#drop'), '| RenApp:', typeof dom.window.RenApp);
-  const files = walk(ROOT, '', []);
-  await dom.window.RenApp.load(files);
-  await wait(500);
-
   const text = (sel) => (doc.querySelector(sel) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim();
+  const key = (k) => doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: k, bubbles: true }));
+
+  await dom.window.RenApp.load(walk(ROOT, '', []));
+  await wait(400);
+
   console.log('顶栏:', text('#stat'));
-  console.log('文件页:', text('#view').slice(0, 200));
-  console.log('图片卡片:', doc.querySelectorAll('.card').length, '| 文件行:', doc.querySelectorAll('.row').length);
+  console.log('侧栏条目:', doc.querySelectorAll('.item').length);
+  console.log('左侧选中:', text('.item.on .iname'));
+  console.log('预览:', text('.toolbar .idx'), '|', text('.toolbar .tinfo').slice(0, 60));
 
-  doc.querySelector('#tabs button[data-t="chars"]').click(); await wait(300);
-  console.log('角色页:', text('#view').slice(0, 160), '| 卡片:', doc.querySelectorAll('.charcard').length);
+  key('ArrowDown'); await wait(150);
+  console.log('↓ 之后:', text('.toolbar .idx'), '|', text('.item.on .iname'));
+  key('ArrowUp'); await wait(150);
+  console.log('↑ 之后:', text('.toolbar .idx'), '|', text('.item.on .iname'));
 
-  doc.querySelector('.charcard').click(); await wait(300);
-  console.log('角色详情:', text('#view').slice(0, 160));
+  const chipBefore = text('.chip.on');
+  key('ArrowRight'); await wait(200);
+  const chipAfter = text('.chip.on');
+  console.log('→ 角色切换:', chipBefore, '=>', chipAfter, '| 侧栏条目', doc.querySelectorAll('.item').length);
+  key('ArrowLeft'); await wait(200);
+  console.log('← 切回:', text('.chip.on'));
 
-  doc.querySelector('#tabs button[data-t="story"]').click(); await wait(300);
-  console.log('剧情页:', text('#view').slice(0, 220));
-  console.log('台词行:', doc.querySelectorAll('.story .line').length);
+  key('d'); await wait(250);
+  console.log('下载触发:', downloads.length ? downloads[downloads.length - 1].name : '无');
 
-  doc.querySelector('#tabs button[data-t="files"]').click(); await wait(300);
-  doc.querySelector('.row').click(); await wait(300);
-  const lb = doc.querySelector('.lb');
-  console.log('预览弹层:', !!lb, '| 内容:', lb ? lb.textContent.replace(/\s+/g, ' ').slice(0, 90) : '');
+  doc.querySelector('#tabs button[data-t="story"]').click(); await wait(250);
+  console.log('剧情页台词行:', doc.querySelectorAll('.story .line').length, '|', text('.story').slice(0, 120));
+
   console.log('运行时错误:', errors.length ? errors : 'none');
   process.exit(errors.length ? 1 : 0);
 })().catch((e) => { console.error('FATAL', e); process.exit(1); });
