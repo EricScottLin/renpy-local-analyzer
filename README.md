@@ -71,8 +71,9 @@ test/              node 单元测试（pickle / rpa / pipeline）与浏览器端
 测试：
 
 ```bash
-cd test && node test_core.js && node test_pipeline.js
-python3 test/browser_test.py      # 需要 playwright + chromium
+cd test && node test_core.js && node test_pipeline.js   # pickle / rpa / 数据管线
+npm i jsdom && JSDOM_PATH=$(pwd)/node_modules/jsdom node test/dom_test.js   # 页面渲染冒烟测试
+python3 test/browser_test.py      # 真实浏览器端到端，需要 playwright + chromium
 ```
 
 ## 与已有项目的区别

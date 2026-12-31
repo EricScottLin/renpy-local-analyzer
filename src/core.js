@@ -226,12 +226,30 @@
 
   /* ============================ 归档 ============================ */
   async function inflate(bytes) {
-    if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-      const ds = new DecompressionStream('gzip');
-      return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer());
-    }
-    const ds = new DecompressionStream('deflate');
-    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer());
+    const gzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+    const ds = new DecompressionStream(gzip ? 'gzip' : 'deflate');
+    const write = (async () => {
+      const w = ds.writable.getWriter();
+      await w.write(bytes);
+      await w.close();
+    })();
+    const read = (async () => {
+      const reader = ds.readable.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        chunks.push(r.value);
+        total += r.value.length;
+      }
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { out.set(c, off); off += c.length; }
+      return out;
+    })();
+    await write;
+    return read;
   }
 
   async function readArchive(blob, name) {
