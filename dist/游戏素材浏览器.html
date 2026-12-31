@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ren'Py 本地素材与角色分析器</title>
+<title>游戏素材浏览器</title>
 <style>
-:root{--bg:#12141a;--panel:#1a1d25;--line:#272c38;--fg:#e7eaf1;--dim:#8b93a7;--acc:#6ea8fe;--warn:#ffb4a8}
+:root{--bg:#12141a;--panel:#1a1d25;--line:#272c38;--fg:#e7eaf1;--dim:#8b93a7;--acc:#6ea8fe;--warn:#ff8f7a}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHei",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
-#bar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
-#title{font-weight:700}
+#bar{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+#title{font-weight:700;white-space:nowrap}
 #stat{color:var(--dim);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #reset{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
 #tabs{display:flex;gap:6px;padding:10px 18px 0}
@@ -18,31 +18,43 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHe
 #tabs button.on{background:var(--bg);color:var(--fg);border-color:var(--line);border-bottom-color:var(--bg)}
 #drop{flex:1;display:flex;align-items:center;justify-content:center;padding:30px}
 #drop.over .card{border-color:var(--acc);background:#1b2230}
-#drop .card{width:min(720px,92vw);border:2px dashed var(--line);border-radius:16px;padding:44px 36px;text-align:center;background:#161a22;transition:.15s}
-#drop h1{margin:0 0 10px;font-size:22px}
-#drop p{color:var(--dim);margin:8px 0}
-#pick{background:var(--acc);color:#0b1020;border:0;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer}
+#drop .card{width:min(620px,92vw);border:2px dashed var(--line);border-radius:16px;padding:40px 32px;text-align:center;background:#161a22}
+#drop h1{margin:0 0 14px;font-size:20px}
+#drop p{color:var(--dim);margin:10px 0 0;font-size:12px}
+#pick,#pick-file{background:var(--acc);color:#0b1020;border:0;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;margin:0 4px}
+#pick-file{background:#242a36;color:var(--fg);border:1px solid var(--line);font-weight:400}
+#err{margin:0;padding:10px 18px;background:#3a2020;color:var(--warn);border-bottom:1px solid #5a2c2c;font-size:13px}
 #loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 #progbar{width:min(520px,80vw);height:8px;background:#242a36;border-radius:6px;overflow:hidden}
 #progbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #stage{color:var(--dim);font-size:13px}
-#view{flex:1;overflow:auto;padding:18px 22px 60px}
-.view{max-width:1400px;margin:0 auto}
-h2{font-size:15px;margin:26px 0 10px;color:#c8d0e2;font-weight:600}
+#view{flex:1;overflow:auto;padding:14px 20px 60px}
+.view{max-width:1500px;margin:0 auto}
+h2{font-size:15px;margin:24px 0 10px;color:#c8d0e2;font-weight:600}
 h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
 .dim{color:var(--dim)}
 .note{margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:#171b24;color:#c2c9d8}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:6px 0 4px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-.stat b{display:block;font-size:22px;line-height:1.1}
-.stat span{color:var(--dim);font-size:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
 .chip{background:#20242e;color:#cdd4e3;border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:12.5px}
 .chip.on{background:var(--acc);color:#0b1020;border-color:var(--acc);font-weight:700}
+.search{width:100%;max-width:460px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#171b24;color:var(--fg);outline:none;margin:2px 0 4px}
+.search:focus{border-color:var(--acc)}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #1e222b;cursor:pointer;font-size:13px}
+.row:hover{background:#181c25}
+.tag{flex:0 0 44px;text-align:center;border-radius:4px;font-size:11px;padding:1px 0;background:#252b37;color:#9aa4b8}
+.tag.image{background:#1e3a2a;color:#8fe0a8}
+.tag.video{background:#3a2a1e;color:#ffc08f}
+.tag.audio{background:#2a2038;color:#c8a8ff}
+.tag.text{background:#1e2f3a;color:#8fd0ff}
+.tag.script{background:#332a1e;color:#ffd88f}
+.tag.archive{background:#3a1e26;color:#ff9fb4}
+.rname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfd6e4}
+.rsize{color:var(--dim);font-size:11.5px;white-space:nowrap}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;cursor:zoom-in;position:relative}
-.card img,.card video{width:100%;height:146px;object-fit:contain;background:#0d0f14;display:block}
-.card .ph{height:146px;display:flex;align-items:center;justify-content:center;color:#3d4453;font-size:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;cursor:zoom-in}
+.card img{width:100%;height:146px;object-fit:contain;background:#0d0f14;display:block}
+.card .ph{height:146px;display:flex;align-items:center;justify-content:center;color:#3d4453;font-size:20px}
 .card .cap{padding:5px 8px;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{margin:14px auto;display:block;background:#232936;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 18px;cursor:pointer}
 .chargrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
@@ -50,44 +62,44 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
 .charcard:hover{border-color:var(--acc);transform:translateY(-2px)}
 .face{height:170px;background:#0d0f14;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .face img{width:100%;height:100%;object-fit:contain}
-.face .ph{font-size:42px;color:#39404f}
+.face .ph{font-size:40px;color:#39404f}
 .cname{padding:9px 10px 2px;font-weight:700}
 .cmeta{padding:0 10px 10px;color:var(--dim);font-size:11.5px}
-.back{background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;margin-bottom:14px}
-.back:hover{color:var(--fg);border-color:var(--acc)}
+.back{background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;margin-bottom:12px}
 .charname{margin:4px 0 2px;font-size:22px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 16px 16px;margin-top:18px}
-.panel .line{padding:5px 0;border-bottom:1px dashed #232936;color:#c6cddc;font-size:13px;word-break:break-all}
-.panel .line.bad{color:var(--warn)}
-.search{width:100%;max-width:520px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:#171b24;color:var(--fg);outline:none;margin:4px 0 6px}
-.search:focus{border-color:var(--acc)}
 .story{max-width:980px}
 .story .label{margin:22px 0 8px;padding-left:10px;border-left:3px solid var(--acc);color:#c8d0e2}
-.line{display:flex;gap:12px;padding:5px 8px;border-radius:6px}
+.line{display:flex;gap:12px;padding:4px 8px;border-radius:6px}
 .line:hover{background:#181c25}
-.who{flex:0 0 108px;color:var(--acc);font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{flex:0 0 104px;color:var(--acc);font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who.narr{color:var(--dim);font-weight:400}
-.lb{position:fixed;inset:0;background:rgba(6,7,10,.95);display:flex;align-items:center;justify-content:center;z-index:50}
-.lb-body img,.lb-body video{max-width:92vw;max-height:86vh;object-fit:contain}
+.lb{position:fixed;inset:0;background:rgba(6,7,10,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;padding:40px}
+.lb-body{max-width:94vw;max-height:80vh;overflow:auto;display:flex;align-items:center;justify-content:center}
+.lb-body img,.lb-body video{max-width:92vw;max-height:78vh;object-fit:contain}
+.lb-body audio{width:min(560px,86vw)}
+.lb-body pre{max-width:90vw;max-height:76vh;overflow:auto;background:#0d0f14;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-all;text-align:left}
+.lb-body .ph{color:#5b6376;font-size:14px}
+.nope{text-align:center;color:#c3cadb;display:flex;flex-direction:column;gap:10px;align-items:center}
+.nope code{font-size:11px;color:var(--dim);background:#0d0f14;padding:8px 12px;border-radius:6px}
 .lb-x{position:absolute;top:14px;right:22px;font-size:24px;color:var(--dim);cursor:pointer}
-.lb-cap{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:var(--dim);font-size:12px}
-.btn{background:#252a35;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 16px;cursor:pointer}
+.lb-meta{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:var(--dim);font-size:12px;padding:0 20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none !important}
 </style>
 </head>
 <body>
 <header id="bar">
-  <div id="title">Ren'Py 本地素材与角色分析器</div>
-  <div id="stat">把游戏文件夹拖进来开始</div>
+  <div id="title">游戏素材浏览器</div>
+  <div id="stat">把游戏文件夹拖进来</div>
   <button id="reset" hidden>换一个</button>
 </header>
+
+<div id="err" hidden></div>
 
 <div id="drop">
   <div class="card">
     <h1>把游戏文件夹拖到这里</h1>
-    <p>或者 <button id="pick">选择文件夹</button></p>
-    <p>支持 Ren'Py 的 .rpa / .rpy / .rpyc，也支持散装图片目录。</p>
-    <p>全部在本机浏览器里解析，不联网、不上传。文件越大解析越久，期间不要关页面。</p>
+    <p><button id="pick">选择文件夹</button><button id="pick-file">选择文件</button></p>
+    <p>选包含 game 子目录的那一层</p>
   </div>
 </div>
 
@@ -97,9 +109,8 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
 </div>
 
 <nav id="tabs" hidden>
-  <button data-t="overview" class="on">总览</button>
+  <button data-t="files" class="on">文件</button>
   <button data-t="chars">角色</button>
-  <button data-t="media">素材</button>
   <button data-t="story">剧情</button>
 </nav>
 
@@ -216,7 +227,12 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
         if (/(^|\.)set$/.test(name)) return new Set(list[0] || []);
         if (/(^|\.)frozenset$/.test(name)) return new Set(list[0] || []);
         if (/OrderedDict$/.test(name)) return new Map(list[0] || []);
-        if (/_reconstructor$/.test(name)) return new Stub(list[0] && list[0].__global__, []);
+        if (/_reconstructor$/.test(name)) {
+          const base = list[1] && list[1].__global__;
+          if (list.length >= 3 && /(^|\.)(str|unicode)$/.test(base || '') && typeof list[2] === 'string') return list[2];
+          if (list.length >= 3 && /(^|\.)(int|long|float)$/.test(base || '') && typeof list[2] === 'number') return list[2];
+          return new Stub(list[0] && list[0].__global__, []);
+        }
         if (/_codecs\.encode$/.test(name)) return list[0];
         if (/(^|\.)dict$/.test(name)) return new Map(list[0] || []);
         if (/(^|\.)list$/.test(name)) return (list[0] || []).slice();
@@ -560,266 +576,339 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
     return res;
   }
 
-  g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate };
+
+  /* ---------------- RPG Maker MV/MZ 加密素材 ---------------- */
+  function decryptRpgMaker(bytes, keyHex) {
+    if (!keyHex || keyHex.length < 2) return null;
+    const key = new Uint8Array(keyHex.length / 2);
+    for (let i = 0; i < key.length; i += 1) key[i] = parseInt(keyHex.substr(i * 2, 2), 16);
+    if (!key.length) return null;
+    const out = new Uint8Array(bytes.length);
+    out.set(bytes);
+    for (let i = 16; i < out.length; i += 1) out[i] ^= key[(i - 16) % key.length];
+    return out;
+  }
+
+  /* 文本解码：先 UTF-8，替换符过多再试 GBK */
+  function decodeText(bytes) {
+    let s = utf8.decode(bytes);
+    const bad = (s.match(/\uFFFD/g) || []).length;
+    if (bad > 8 && bad > s.length * 0.01) {
+      try {
+        const gbk = new TextDecoder('gbk');
+        const s2 = gbk.decode(bytes);
+        if ((s2.match(/\uFFFD/g) || []).length < bad) s = s2;
+      } catch (e) { /* 浏览器不支持 gbk 就保持 UTF-8 */ }
+    }
+    return s;
+  }
+
+  /* ---------------- .rpyc：RENPY RPC2 容器 + zlib + pickle ---------------- */
+  const latin1d = new TextDecoder('latin1');
+  function u32at(b, p) {
+    return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0;
+  }
+  async function tryInflate(bytes) {
+    try { return await inflate(bytes); } catch (e) { return null; }
+  }
+
+  async function loadRpyc(bytes) {
+    const head = latin1d.decode(bytes.subarray(0, 10));
+    let payload = null;
+    if (head === 'RENPY RPC2') {
+      let p = 10;
+      const slots = {};
+      while (p + 12 <= bytes.length) {
+        const slot = u32at(bytes, p);
+        const start = u32at(bytes, p + 4);
+        const len = u32at(bytes, p + 8);
+        p += 12;
+        if (slot === 0) break;
+        if (start + len <= bytes.length) slots[slot] = bytes.subarray(start, start + len);
+      }
+      payload = slots[1] || slots[2] || slots[3] || null;
+      if (!payload) throw new Error('RPC2 容器里没有数据槽');
+    } else {
+      payload = bytes;
+    }
+    const inflated = await tryInflate(payload);
+    for (const cand of [inflated, payload]) {
+      if (!cand || !cand.length) continue;
+      try { return loads(cand); } catch (e) { /* 换一种再试 */ }
+    }
+    throw new Error('不是有效的 RPC2 / pickle 数据');
+  }
+
+  g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate,
+    loadRpyc, decryptRpgMaker, decodeText };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
 <script>
-/* pipeline.js —— 把拖进来的文件变成可展示的数据模型（不含 UI，可单独测试） */
+/* inventory.js —— 把拖进来的文件整理成可浏览的数据模型（无 DOM，可单测）
+ * 只认 game/ 目录里的东西，引擎目录（lib/、renpy/）整体忽略。
+ */
 (function (g) {
   'use strict';
 
-  const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'tga', 'jfif'];
-  const VIDEO_EXT = ['webm', 'mp4', 'ogv', 'mkv', 'avi', 'mov', 'mpg', 'mpeg', 'm4v'];
-  const BUCKETS = {
-    bg: '背景', back: '背景', background: '背景', backdrop: '背景',
-    cg: '事件CG', ev: '事件CG', event: '事件CG',
-    gui: '界面', ui: '界面', icon: '界面', button: '界面', bar: '界面',
-    menu: '界面', logo: '界面', title: '界面', frame: '界面', window: '界面', textbox: '界面',
-    movie: '视频', video: '视频', op: '视频', ed: '视频',
+  const KINDS = {
+    image: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico'],
+    video: ['mp4', 'webm', 'ogv', 'mov', 'm4v', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg'],
+    audio: ['mp3', 'ogg', 'opus', 'wav', 'flac', 'm4a', 'aac', 'wma', 'mid', 'midi'],
+    text: ['txt', 'rpy', 'rpym', 'json', 'csv', 'xml', 'html', 'htm', 'js', 'css',
+      'md', 'ini', 'cfg', 'yaml', 'yml', 'log', 'py', 'sh', 'bat', 'tlog'],
+    script: ['rpyc', 'rpymc'],
+    archive: ['rpa', 'zip', '7z', 'rar', 'pak', 'apk', 'xp3', 'arc'],
   };
 
-  const extOf = (p) => (p.split('.').pop() || '').toLowerCase();
+  const EXT_KIND = {};
+  Object.keys(KINDS).forEach((k) => KINDS[k].forEach((e) => { EXT_KIND[e] = k; }));
+
+  const extOf = (p) => (p.indexOf('.') < 0 ? '' : p.split('.').pop().toLowerCase());
   const baseOf = (p) => p.split('/').pop();
-  const stemOf = (p) => baseOf(p).replace(/\.[^.]+$/, '');
-
-  function kindOf(p) {
-    const e = extOf(p);
-    if (IMAGE_EXT.indexOf(e) >= 0) return 'image';
-    if (VIDEO_EXT.indexOf(e) >= 0) return 'video';
-    return null;
-  }
-
-  function tagOf(rel) {
-    const stem = stemOf(rel);
-    const low = stem.toLowerCase();
-    if (low.startsWith('side ') || low.startsWith('side_')) {
-      const rest = stem.replace(/^side[ _]/i, '');
-      return (rest.split(/[ _-]+/)[0] || low).toLowerCase();
-    }
-    for (const sep of [' ', '_', '-']) {
-      if (stem.indexOf(sep) > 0) return stem.split(sep)[0].toLowerCase();
-    }
-    return low;
-  }
-
-  function pickRoot(paths) {
-    for (const p of paths) {
-      const low = p.toLowerCase();
-      const i = low.indexOf('/game/');
-      if (i >= 0) return p.slice(0, i + 6);
-      if (low.startsWith('game/')) return 'game/';
-    }
-    return '';
-  }
+  const kindOf = (p) => EXT_KIND[extOf(p)] || 'other';
+  const ENGINE_DIR = /^(lib|renpy|\.git|node_modules)\//i;
 
   function mimeOf(name) {
     const e = extOf(name);
-    const map = {
-      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
-      gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml',
-      webm: 'video/webm', mp4: 'video/mp4', ogv: 'video/ogg', mkv: 'video/x-matroska',
-      mov: 'video/quicktime', avi: 'video/x-msvideo', m4v: 'video/mp4', tga: 'image/x-tga',
+    const m = {
+      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg',
+      webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml',
+      mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+      m4v: 'video/mp4', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+      mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav',
+      flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac',
     };
-    return map[e] || 'application/octet-stream';
+    return m[e] || 'application/octet-stream';
   }
 
-  async function buildModel(files, report) {
+  /* 找到 game/ 这一层，返回 {prefix, hasGame} */
+  function locate(paths) {
+    for (const p of paths) {
+      const m = /^(.*?)\/game\//i.exec(p);
+      if (m) return { prefix: m[1] + '/game/', hasGame: true };
+      if (/^game\//i.test(p)) return { prefix: 'game/', hasGame: true };
+    }
+    return { prefix: '', hasGame: false };
+  }
+
+  async function build(files, report) {
     report = report || function () {};
     const t0 = Date.now();
     const paths = files.map((f) => f.path);
-    const root = pickRoot(paths);
-
-    const media = [];
+    const loc = locate(paths);
+    const recs = [];
     const archives = [];
     const scripts = [];
-    let skipped = 0;
+    const ignored = { engine: 0, outside: 0, other: 0 };
 
     files.forEach((f) => {
-      const rel = f.path.slice(root.length);
-      const e = extOf(rel);
-      if (e === 'rpa') archives.push({ rel, file: f.file });
-      else if (e === 'rpy' || e === 'rpyc' || e === 'rpym' || e === 'rpymc') scripts.push({ rel, file: f.file });
-      else if (kindOf(rel)) media.push({ rel, name: baseOf(rel), kind: kindOf(rel), src: { type: 'file', file: f.file } });
-      else skipped += 1;
+      const p = f.path;
+      let rel;
+      if (loc.hasGame) {
+        if (p.indexOf(loc.prefix) !== 0) {
+          const m = /^(.*?game\/)(.*)$/i.exec(p);
+          if (m) rel = m[2];
+          else { ignored.outside += 1; return; }
+        } else rel = p.slice(loc.prefix.length);
+        if (!rel) return;
+        if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
+      } else {
+        rel = p;
+        if (ENGINE_DIR.test(rel)) { ignored.engine += 1; return; }
+      }
+      const kind = kindOf(rel);
+      const rec = { path: rel, name: baseOf(rel), kind, size: f.file.size || 0, src: { type: 'file', file: f.file } };
+      if (kind === 'other') ignored.other += 1;
+      recs.push(rec);
+      if (kind === 'archive' && /\.rpa$/i.test(rel)) archives.push(rec);
+      if (kind === 'script') scripts.push(rec);
     });
 
-    /* --- 归档 --- */
-    const arcInfos = [];
+    /* 解 .rpa 索引，把里面的条目也列出来 */
+    const arcInfo = [];
     for (let i = 0; i < archives.length; i += 1) {
       const a = archives[i];
-      report('读取归档 ' + a.rel, (i / Math.max(1, archives.length)) * 0.45);
+      report('读取归档 ' + a.path, (i / Math.max(1, archives.length)) * 0.5);
       try {
-        const arc = await g.RenCore.readArchive(a.file, a.rel);
-        arcInfos.push({ name: a.rel, version: arc.version, count: arc.entries.length });
+        const arc = await g.RenCore.readArchive(a.src.file, a.path);
+        arcInfo.push({ name: a.path, version: arc.version, count: arc.entries.length, error: null });
         for (const entry of arc.entries) {
-          const k = kindOf(entry.name);
-          if (!k) continue;
-          media.push({
-            rel: entry.name,
-            name: baseOf(entry.name),
-            kind: k,
+          const kind = kindOf(entry.name);
+          recs.push({
+            path: entry.name, name: baseOf(entry.name), kind,
+            size: entry.length, from: a.path,
             src: { type: 'rpa', arc, entry },
           });
         }
       } catch (err) {
-        arcInfos.push({ name: a.rel, error: String(err.message || err) });
+        arcInfo.push({ name: a.path, version: '', count: 0, error: String(err.message || err) });
       }
       await new Promise((r) => setTimeout(r, 0));
     }
 
-    /* --- 去重：同一个相对路径只留一份（散装文件优先于归档） --- */
-    const seenRel = new Set();
-    const deduped = [];
-    for (const m of media) {
-      const k = m.rel.toLowerCase();
-      if (seenRel.has(k)) continue;
-      seenRel.add(k);
-      deduped.push(m);
-    }
-    media.length = 0;
-    for (const m of deduped) media.push(m);
-
-    /* --- 脚本 --- */
+    /* 脚本解析 */
     const charDefs = {};
     const lines = [];
     const labels = [];
-    const warnings = [];
+    const scriptErrors = [];
     for (let i = 0; i < scripts.length; i += 1) {
       const s = scripts[i];
-      report('解析脚本 ' + s.rel, 0.45 + (i / Math.max(1, scripts.length)) * 0.45);
+      report('解析脚本 ' + s.path, 0.5 + (i / Math.max(1, scripts.length)) * 0.45);
       try {
-        const buf = new Uint8Array(await s.file.arrayBuffer());
-        let res;
-        if (extOf(s.rel).endsWith('c')) {
-          const tree = g.RenCore.loads(buf);
-          res = g.RenCore.analyzeScript(tree, s.rel);
+        const buf = s.src.type === 'file'
+          ? new Uint8Array(await s.src.file.arrayBuffer())
+          : await g.RenCore.readEntry(s.src.arc, s.src.entry);
+        let tree;
+        if (/\.rpyc$/i.test(s.path) || /\.rpymc$/i.test(s.path)) {
+          tree = await g.RenCore.loadRpyc(buf);
         } else {
-          res = g.RenCore.analyzeRpySource(new TextDecoder('utf-8').decode(buf), s.rel);
+          const res = g.RenCore.analyzeRpySource(new TextDecoder('utf-8').decode(buf), s.path);
+          Object.assign(charDefs, res.chars);
+          for (const ln of res.lines) lines.push(ln);
+          for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
+          continue;
         }
+        const res = g.RenCore.analyzeScript(tree, s.path);
         Object.assign(charDefs, res.chars);
         for (const ln of res.lines) lines.push(ln);
         for (const lb of res.labels) if (labels.indexOf(lb) < 0) labels.push(lb);
       } catch (err) {
-        warnings.push(s.rel + '：' + (err.message || err));
+        scriptErrors.push(s.path + '：' + (err.message || err));
       }
       await new Promise((r) => setTimeout(r, 0));
     }
 
-    /* --- 名字表 --- */
-    const nameByTag = {};
-    for (const v of Object.keys(charDefs)) {
-      const d = charDefs[v];
-      const tag = (d.image || v).toLowerCase();
-      if (!nameByTag[tag]) nameByTag[tag] = d.name || tag;
-      if (!nameByTag[v.toLowerCase()]) nameByTag[v.toLowerCase()] = d.name || v;
-    }
-
-    /* --- 媒体按 tag 归并 --- */
-    const mediaByTag = {};
-    media.forEach((m, idx) => {
-      m.id = idx;
-      const t = tagOf(m.rel);
-      m.tag = t;
-      (mediaByTag[t] = mediaByTag[t] || []).push(m);
+    /* 角色归并 */
+    const byTag = {};
+    recs.forEach((r, i) => {
+      r.i = i;
+      if (r.kind !== 'image' && r.kind !== 'video') return;
+      const tag = tagOf(r.name);
+      (byTag[tag] = byTag[tag] || []).push(r);
     });
 
-    /* --- 角色 --- */
-    const chars = [];
-    const usedTags = new Set();
-    const addChar = (tag, name) => {
-      if (usedTags.has(tag)) return;
-      usedTags.add(tag);
-      const imgs = (mediaByTag[tag] || []).filter((m) => m.kind === 'image');
-      chars.push({
-        id: tag, tag, name: name || tag,
-        images: imgs.map((m) => m.id),
-        videos: (mediaByTag[tag] || []).filter((m) => m.kind === 'video').map((m) => m.id),
-        lines: [], cg: [], labels: new Set(),
-      });
-    };
-
-    for (const v of Object.keys(charDefs)) {
+    const names = {};
+    Object.keys(charDefs).forEach((v) => {
       const d = charDefs[v];
-      addChar((d.image || v).toLowerCase(), d.name);
-    }
-    for (const tag of Object.keys(mediaByTag)) {
-      if (usedTags.has(tag) || BUCKETS[tag]) continue;
-      if (/^(cg|ev|event|bg)/.test(tag)) continue;
-      if (!/^[a-z][a-z0-9]*$/.test(tag)) continue;
-      const n = mediaByTag[tag].filter((m) => m.kind === 'image').length;
-      if (n >= 2) addChar(tag, nameByTag[tag] || tag);
-    }
+      const tag = (d.image || v).toLowerCase();
+      if (!names[tag]) names[tag] = d.name || tag;
+    });
+    const chars = [];
+    const seen = new Set();
+    const addChar = (tag, name) => {
+      if (seen.has(tag) || !tag) return;
+      seen.add(tag);
+      chars.push({ id: tag, tag, name: name || tag, images: [], lines: [], cg: [], labels: new Set() });
+    };
+    Object.keys(charDefs).forEach((v) => addChar((charDefs[v].image || v).toLowerCase(), charDefs[v].name));
+    Object.keys(byTag).forEach((tag) => {
+      if (seen.has(tag) || BUCKETS[tag] || /^(bg|cg|ev|gui|ui)/.test(tag)) return;
+      if (!/^[a-z][a-z0-9_]*$/.test(tag)) return;
+      if (byTag[tag].filter((r) => r.kind === 'image').length >= 2) addChar(tag, names[tag] || tag);
+    });
+    const charById = {};
+    chars.forEach((c) => { charById[c.id] = c; });
+    Object.keys(byTag).forEach((tag) => {
+      const c = charById[tag];
+      if (!c) return;
+      byTag[tag].forEach((r) => { if (r.kind === 'image') c.images.push(r.i); });
+    });
 
-    /* --- 台词归属 + CG --- */
-    const charByVar = {};
-    for (const v of Object.keys(charDefs)) charByVar[v] = (charDefs[v].image || v).toLowerCase();
-
-    const cgTagRe = /^(cg|ev|event)/i;
+    const varToTag = {};
+    Object.keys(charDefs).forEach((v) => { varToTag[v] = (charDefs[v].image || v).toLowerCase(); });
     lines.forEach((ln, idx) => {
       ln.id = idx;
-      const varName = ln.who;
-      const tag = varName && charByVar[varName] ? charByVar[varName] : (varName ? varName.toLowerCase() : null);
-      ln.charId = tag && usedTags.has(tag) ? tag : null;
-      ln.name = ln.charId ? (chars.find((c) => c.id === tag) || {}).name : (varName || '旁白');
+      const tag = ln.who && varToTag[ln.who] ? varToTag[ln.who] : (ln.who ? ln.who.toLowerCase() : null);
+      ln.charId = tag && charById[tag] ? tag : null;
+      ln.name = ln.charId ? charById[ln.charId].name : (ln.who || '旁白');
       ln.cg = [];
       (ln.tags || []).forEach((t) => {
-        if (!cgTagRe.test(t)) return;
-        (mediaByTag[t] || []).forEach((m) => {
-          ln.cg.push(m.id);
-          const c = ln.charId && chars.find((x) => x.id === ln.charId);
-          if (c && c.cg.indexOf(m.id) < 0) c.cg.push(m.id);
+        if (!/^(cg|ev)/i.test(t)) return;
+        (byTag[t] || []).forEach((r) => {
+          if (ln.cg.indexOf(r.i) < 0) ln.cg.push(r.i);
+          if (ln.charId && charById[ln.charId].cg.indexOf(r.i) < 0) charById[ln.charId].cg.push(r.i);
         });
       });
       if (ln.charId) {
-        const c = chars.find((x) => x.id === ln.charId);
-        if (c) { c.lines.push(idx); if (ln.label) c.labels.add(ln.label); }
+        charById[ln.charId].lines.push(idx);
+        if (ln.label) charById[ln.charId].labels.add(ln.label);
       }
     });
 
-    /* --- 素材分组 --- */
-    const groups = [];
-    const gmap = {};
-    const pushGroup = (id, label, order) => {
-      if (!gmap[id]) { gmap[id] = { id, label, order, items: [] }; groups.push(gmap[id]); }
-      return gmap[id];
-    };
-    media.forEach((m) => {
-      if (m.kind === 'video') { pushGroup('video', '视频', 6).items.push(m.id); return; }
-      const t = m.tag;
-      if (usedTags.has(t)) { pushGroup('char', '角色立绘', 0).items.push(m.id); return; }
-      const label = BUCKETS[t] || (/^cg/.test(t) ? '事件CG'
-        : /^ev/.test(t) ? '事件CG'
-        : /^bg/.test(t) ? '背景' : null);
-      if (label) { pushGroup('b:' + label, label, label === '背景' ? 1 : label === '事件CG' ? 2 : 3).items.push(m.id); }
-      else pushGroup('other', '其他 / 未分类', 5).items.push(m.id);
-    });
-    groups.sort((a, b) => a.order - b.order || b.items.length - a.items.length);
-
-    const labelsOut = labels.slice();
-    const stats = {
-      files: files.length,
-      media: media.length,
-      images: media.filter((m) => m.kind === 'image').length,
-      videos: media.filter((m) => m.kind === 'video').length,
-      chars: chars.filter((c) => c.lines.length || c.images.length).length,
-      lines: lines.length,
-      labels: labelsOut.length,
-      archives: arcInfos,
-      warnings,
-      skipped,
-      ms: Date.now() - t0,
-    };
+    const byKind = {};
+    recs.forEach((r) => { byKind[r.kind] = (byKind[r.kind] || 0) + 1; });
 
     return {
-      root, rootName: (root ? root.split('/').filter(Boolean).pop() : '') || '游戏素材',
-      media, chars: chars.filter((c) => c.lines.length || c.images.length),
-      lines, labels: labelsOut, groups, stats, mediaByTag,
-      charById: Object.fromEntries(chars.map((c) => [c.id, c])),
+      rootName: loc.prefix.split('/').filter(Boolean)[0] || '游戏',
+      hasGame: loc.hasGame,
+      records: recs,
+      byTag,
+      chars: chars.filter((c) => c.images.length || c.lines.length || c.cg.length),
+      charById,
+      lines,
+      labels,
+      archives: arcInfo,
+      scriptErrors,
+      stats: {
+        total: recs.length, byKind, ignored,
+        files: files.length,
+        chars: chars.filter((c) => c.images.length || c.lines.length).length,
+        lines: lines.length, labels: labels.length,
+        ms: Date.now() - t0,
+      },
     };
   }
 
-  g.Pipeline = { buildModel, kindOf, tagOf, mimeOf };
+  function tagOf(name) {
+    const stem = name.replace(/\.[^.]+$/, '');
+    const low = stem.toLowerCase();
+    if (/^side[ _]/.test(low)) return low.replace(/^side[ _]/, '').split(/[ _-]+/)[0] || low;
+    for (const sep of [' ', '_', '-']) {
+      const i = stem.indexOf(sep);
+      if (i > 0) return stem.slice(0, i).toLowerCase();
+    }
+    return low;
+  }
+
+  const BUCKETS = {
+    bg: 1, back: 1, background: 1, cg: 1, ev: 1, gui: 1, ui: 1, icon: 1,
+    button: 1, bar: 1, menu: 1, logo: 1, title: 1, frame: 1, textbox: 1, window: 1,
+  };
+
+  /* 预览：返回 {type, url?, text?, head?, size} */
+  async function preview(model, rec) {
+    const R = g.RenCore;
+    if (rec.src.type === 'file') {
+      if (rec.kind === 'image' || rec.kind === 'video' || rec.kind === 'audio') {
+        return { type: rec.kind, url: URL.createObjectURL(rec.src.file) };
+      }
+    }
+    if (rec.kind === 'image' || rec.kind === 'video' || rec.kind === 'audio') {
+      const bytes = await R.readEntry(rec.src.arc, rec.src.entry);
+      return { type: rec.kind, url: URL.createObjectURL(new Blob([bytes], { type: mimeOf(rec.name) })) };
+    }
+    if (rec.kind === 'text') {
+      const bytes = rec.src.type === 'file'
+        ? new Uint8Array(await rec.src.file.arrayBuffer())
+        : await R.readEntry(rec.src.arc, rec.src.entry);
+      const cut = bytes.subarray(0, 200 * 1024);
+      return { type: 'text', text: R.decodeText(cut), truncated: bytes.length > cut.length };
+    }
+    if (rec.kind === 'script') {
+      return { type: 'none', reason: 'Ren\'Py 编译脚本，不能直接预览；已在「角色」「剧情」页解析' };
+    }
+    if (rec.kind === 'archive') {
+      return { type: 'none', reason: '归档文件，不能直接预览；已展开到列表里' };
+    }
+    const bytes = rec.src.type === 'file'
+      ? new Uint8Array(await rec.src.file.slice(0, 64).arrayBuffer())
+      : await R.readEntry(rec.src.arc, rec.src.entry);
+    const head = Array.from(bytes.subarray(0, 48)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    return { type: 'none', reason: '不支持预览的文件类型', head };
+  }
+
+  g.Inventory = { build, preview, kindOf, mimeOf, tagOf };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -827,7 +916,7 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
 /* app.js —— 界面与交互 */
 (function () {
   'use strict';
-  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $ = (s, r) => (r || document).querySelector(s);
   const h = (tag, props, ...kids) => {
     const el = document.createElement(tag);
     if (props) {
@@ -841,22 +930,33 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
         else el.setAttribute(k, v);
       }
     }
-    const flat = [];
-    kids.forEach((k) => (Array.isArray(k) ? flat.push(...k) : flat.push(k)));
-    for (const kid of flat) {
-      if (kid == null || kid === false) continue;
+    kids.flat().forEach((kid) => {
+      if (kid == null || kid === false) return;
       el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-    }
+    });
     return el;
   };
 
   let MODEL = null;
-  let TAB = 'overview';
+  let TAB = 'files';
+  let FILTER = 'all';
+  let QUERY = '';
   let CHAR = null;
+  const shown = { files: 300, story: 400 };
   const urlCache = new Map();
-  const MAX_CACHE = 300;
 
-  /* ------------------------------------------------------------ 文件收集 */
+  /* ------------------------------------------------ 文件收集 */
+  async function walkHandle(handle, prefix, out) {
+    if (handle.kind === 'file') {
+      const f = await handle.getFile();
+      out.push({ path: prefix + handle.name, file: f });
+      return;
+    }
+    for await (const [name, child] of handle.entries()) {
+      await walkHandle(child, prefix + handle.name + '/', out);
+    }
+  }
+
   function walkEntry(entry, prefix, out) {
     return new Promise((resolve, reject) => {
       if (entry.isFile) {
@@ -867,159 +967,189 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
       const step = () => {
         reader.readEntries((batch) => {
           if (!batch.length) { resolve(); return; }
-          Promise.all(batch.map((e) => walkEntry(e, prefix + entry.name + '/', out)))
-            .then(step).catch(reject);
+          Promise.all(batch.map((e) => walkEntry(e, prefix + entry.name + '/', out))).then(step, reject);
         }, reject);
       };
       step();
     });
   }
 
-  async function filesFromDrop(dt) {
-    const out = [];
+  /* 拖拽时 DataTransferItem 只在事件同步阶段有效，先同步快照再异步处理 */
+  function snapshot(dt) {
     const items = Array.from(dt.items || []);
-    for (const item of items) {
-      const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
-      if (entry) await walkEntry(entry, '', out);
-      else if (item.kind === 'file') {
-        const f = item.getAsFile();
-        if (f) out.push({ path: f.name, file: f });
-      }
-    }
-    return out;
-  }
-
-  /* ------------------------------------------------------------ 图片地址 */
-  async function urlOf(id) {
-    if (urlCache.has(id)) return urlCache.get(id);
-    const m = MODEL.media[id];
-    let url;
-    if (m.src.type === 'file') {
-      url = URL.createObjectURL(m.src.file);
-    } else {
-      const bytes = await window.RenCore.readEntry(m.src.arc, m.src.entry);
-      url = URL.createObjectURL(new Blob([bytes], { type: window.Pipeline.mimeOf(m.name) }));
-    }
-    if (urlCache.size >= MAX_CACHE) {
-      const k = urlCache.keys().next().value;
-      URL.revokeObjectURL(urlCache.get(k));
-      urlCache.delete(k);
-    }
-    urlCache.set(id, url);
-    return url;
-  }
-
-  function thumb(id, onOpen) {
-    const m = MODEL.media[id];
-    const box = h('div', { class: 'card' }, h('div', { class: 'ph', text: m.kind === 'video' ? '▶' : '…' }));
-    const mediaEl = m.kind === 'video' ? h('video', { muted: 'muted', preload: 'metadata' }) : h('img', { loading: 'lazy', alt: m.name });
-    box.append(mediaEl);
-    box.append(h('div', { class: 'cap', text: m.name, title: m.rel }));
-    box.addEventListener('click', () => onOpen(id));
-    urlOf(id).then((u) => { mediaEl.src = u; const ph = $('.ph', box); if (ph) ph.remove(); }).catch(() => {
-      const ph = $('.ph', box); if (ph) ph.textContent = '×';
-    });
-    return box;
-  }
-
-  function mediaGrid(ids, opts) {
-    opts = opts || {};
-    let shown = 0;
-    const wrap = h('div', { class: 'grid' });
-    const more = h('button', { class: 'more', hidden: 'hidden' }, '显示更多');
-    const paint = (n) => {
-      const end = Math.min(ids.length, shown + n);
-      for (let i = shown; i < end; i += 1) wrap.append(thumb(ids[i], openLightbox));
-      shown = end;
-      if (shown >= ids.length) more.hidden = true;
-      else { more.hidden = false; more.textContent = '显示更多（还有 ' + (ids.length - shown) + '）'; }
+    return {
+      handles: items.map((it) => (it.getAsFileSystemHandle ? it.getAsFileSystemHandle() : null)),
+      entries: items.map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)),
+      files: Array.from(dt.files || []),
     };
-    more.addEventListener('click', () => paint(opts.batch || 120));
-    paint(opts.first || 120);
-    const box = h('div', null, wrap);
-    if (ids.length > 120) box.append(more);
-    return box;
   }
 
-  /* ------------------------------------------------------------ 灯箱 */
-  function openLightbox(id) {
-    const m = MODEL.media[id];
-    const body = h('div', { class: 'lb-body' });
-    const lb = h('div', { class: 'lb' }, h('span', { class: 'lb-x', text: '✕' }), body,
-      h('div', { class: 'lb-cap', text: m.name }));
-    lb.addEventListener('click', (e) => { if (e.target === lb || e.target.className === 'lb-x') lb.remove(); });
+  async function collect(snap) {
+    if (snap.handles.some(Boolean)) {
+      try {
+        const handles = await Promise.all(snap.handles.map((p) => (p ? p.catch(() => null) : null)));
+        const out = [];
+        for (const hd of handles) if (hd) await walkHandle(hd, '', out);
+        if (out.length) return out;
+      } catch (e) { /* 换老办法 */ }
+    }
+    const out = [];
+    for (const en of snap.entries) {
+      if (en) await walkEntry(en, '', out);
+    }
+    if (out.length) return out;
+    return snap.files.map((f) => ({ path: f.name, file: f }));
+  }
+
+  /* ------------------------------------------------ 预览 */
+  async function previewOf(rec) {
+    if (urlCache.has(rec.i)) return { type: rec.kind, url: urlCache.get(rec.i) };
+    const p = await window.Inventory.preview(MODEL, rec);
+    if (p.url) urlCache.set(rec.i, p.url);
+    return p;
+  }
+
+  function fmtSize(n) {
+    if (!n && n !== 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function openPreview(rec) {
+    const body = h('div', { class: 'lb-body' }, h('div', { class: 'ph', text: '读取中…' }));
+    const meta = h('div', { class: 'lb-meta' }, rec.name + (rec.from ? '  ·  来自 ' + rec.from : ''));
+    const lb = h('div', { class: 'lb' }, h('span', { class: 'lb-x', text: '✕' }), body, meta);
+    lb.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t === lb || t.className === 'lb-x') { lb.remove(); body.innerHTML = ''; }
+    });
     document.body.append(lb);
-    urlOf(id).then((u) => {
-      if (m.kind === 'video') body.append(h('video', { src: u, controls: 'controls', autoplay: 'autoplay' }));
-      else body.append(h('img', { src: u, alt: m.name }));
+    previewOf(rec).then((p) => {
+      body.innerHTML = '';
+      if (p.type === 'image') body.append(h('img', { src: p.url, alt: rec.name }));
+      else if (p.type === 'video') body.append(h('video', { src: p.url, controls: 'controls' }));
+      else if (p.type === 'audio') body.append(h('audio', { src: p.url, controls: 'controls' }));
+      else if (p.type === 'text') body.append(h('pre', { text: p.text + (p.truncated ? '\n\n…（已截断）' : '') }));
+      else body.append(h('div', { class: 'nope' },
+        h('b', { text: p.reason || '不支持该文件' }),
+        p.head ? h('code', { text: p.head }) : null));
+    }).catch((err) => {
+      body.innerHTML = '';
+      body.append(h('div', { class: 'nope' }, h('b', { text: '打不开：' + (err.message || err) })));
     });
   }
 
-  /* ------------------------------------------------------------ 视图 */
-  function statCard(n, label) {
-    return h('div', { class: 'stat' }, h('b', { text: String(n) }), h('span', { text: label }));
+  /* ------------------------------------------------ 文件页 */
+  const KIND_LABEL = { image: '图片', video: '视频', audio: '音频', text: '文本', script: '脚本', archive: '归档', other: '其他' };
+
+  function filteredRecords() {
+    const list = MODEL.records.filter((r) => (FILTER === 'all' || r.kind === FILTER)
+      && (!QUERY || r.name.toLowerCase().indexOf(QUERY) >= 0));
+    return list;
   }
 
-  function viewOverview() {
-    const s = MODEL.stats;
+  function fileRow(rec) {
+    const row = h('div', { class: 'row', onclick: () => openPreview(rec) },
+      h('span', { class: 'tag ' + rec.kind, text: KIND_LABEL[rec.kind] || '其他' }),
+      h('span', { class: 'rname', text: rec.path + (rec.from ? '  ← ' + rec.from : '') }),
+      h('span', { class: 'rsize', text: fmtSize(rec.size) }));
+    return row;
+  }
+
+  function imageCard(rec) {
+    const card = h('div', { class: 'card', onclick: () => openPreview(rec) },
+      h('div', { class: 'ph', text: '…' }), h('div', { class: 'cap', text: rec.name }));
+    previewOf(rec).then((p) => {
+      if (!p.url) return;
+      const img = h('img', { loading: 'lazy', src: p.url, alt: rec.name });
+      const ph = $('.ph', card);
+      if (ph) ph.replaceWith(img);
+    }).catch(() => { $('.ph', card).textContent = '×'; });
+    return card;
+  }
+
+  function viewFiles() {
     const wrap = h('div', { class: 'view' });
-    wrap.append(h('div', { class: 'stats' },
-      statCard(s.chars, '角色'), statCard(s.images, '图片'), statCard(s.videos, '视频'),
-      statCard(s.lines, '台词'), statCard(s.labels, '剧情段'), statCard(s.media, '素材总数')));
+    const chips = h('div', { class: 'chips' });
+    const list = h('div');
 
-    const top = MODEL.chars.slice().sort((a, b) => b.lines.length - a.lines.length).slice(0, 8);
-    if (top.length) {
-      const row = h('div', { class: 'chips' });
-      top.forEach((c) => row.append(h('button', {
-        class: 'chip',
-        onclick: () => { CHAR = c.id; TAB = 'chars'; render(); },
-      }, c.name + ' · ' + c.lines.length + ' 句')));
-      wrap.append(h('h2', null, '出场最多的角色'), row);
-    }
+    const paint = () => {
+      chips.innerHTML = '';
+      const counts = MODEL.stats.byKind;
+      const total = MODEL.records.length;
+      const defs = [['all', '全部 ' + total]].concat(
+        ['image', 'video', 'audio', 'text', 'script', 'archive', 'other']
+          .filter((k) => counts[k]).map((k) => [k, KIND_LABEL[k] + ' ' + counts[k]]));
+      defs.forEach(([k, label]) => chips.append(h('button', {
+        class: 'chip' + (FILTER === k ? ' on' : ''),
+        onclick: () => { FILTER = k; shown.files = 300; paint(); },
+      }, label)));
 
-    const info = h('div', { class: 'panel' });
-    info.append(h('h2', null, '分析概况'));
-    info.append(h('p', { class: 'dim', text: '文件 ' + s.files + ' 个，识别媒体 ' + s.media + ' 个，忽略其他类型 ' + s.skipped + ' 个，耗时 ' + (s.ms / 1000).toFixed(1) + ' 秒。' }));
-    if (s.archives.length) {
-      info.append(h('h3', null, '归档'));
-      s.archives.forEach((a) => info.append(h('div', {
-        class: 'line' + (a.error ? ' bad' : ''),
-        text: a.name + (a.error ? '  ✕ ' + a.error : '  ✓ ' + a.version + ' · ' + a.count + ' 个条目'),
-      })));
-    }
-    if (s.warnings.length) {
-      info.append(h('h3', null, '解析警告'));
-      s.warnings.slice(0, 12).forEach((w) => info.append(h('div', { class: 'line bad', text: w })));
-    }
-    if (!s.lines) {
-      info.append(h('div', { class: 'note', text: '没有解析到台词。若游戏只带 .rpyc，说明脚本格式与当前解析器不匹配；素材浏览仍然可用。' }));
-    }
-    wrap.append(info);
+      const all = filteredRecords();
+      const slice = all.slice(0, shown.files);
+      list.innerHTML = '';
+
+      if (FILTER === 'image' || (FILTER === 'all' && all.some((r) => r.kind === 'image'))) {
+        const imgs = slice.filter((r) => r.kind === 'image');
+        if (imgs.length) {
+          const grid = h('div', { class: 'grid' });
+          imgs.forEach((r) => grid.append(imageCard(r)));
+          list.append(h('h3', null, '图片'), grid);
+        }
+        const rest = slice.filter((r) => r.kind !== 'image');
+        if (rest.length) {
+          const box = h('div', { class: 'rows' });
+          rest.forEach((r) => box.append(fileRow(r)));
+          list.append(h('h3', null, '文件'), box);
+        }
+      } else {
+        const box = h('div', { class: 'rows' });
+        slice.forEach((r) => box.append(fileRow(r)));
+        list.append(box);
+      }
+
+      if (all.length > shown.files) {
+        list.append(h('button', { class: 'more', onclick: () => { shown.files += 300; paint(); } },
+          '显示更多（还有 ' + (all.length - shown.files) + '）'));
+      }
+      if (!all.length) list.append(h('div', { class: 'note', text: '没有匹配的文件。' }));
+    };
+
+    const search = h('input', { class: 'search', placeholder: '按文件名筛选…' });
+    search.value = QUERY;
+    search.addEventListener('input', (e) => { QUERY = e.target.value.trim().toLowerCase(); shown.files = 300; paint(); });
+    wrap.append(search, chips, list);
+    paint();
     return wrap;
   }
 
+  /* ------------------------------------------------ 角色页 */
   function viewChars() {
     if (CHAR) return viewCharDetail(CHAR);
     const wrap = h('div', { class: 'view' });
-    const list = MODEL.chars.slice().sort((a, b) => b.lines.length - a.lines.length || b.images.length - a.images.length);
-    if (!list.length) {
-      wrap.append(h('div', { class: 'note', text: '没有识别出角色。素材可以在「素材」页查看。' }));
+    if (!MODEL.chars.length) {
+      wrap.append(h('div', { class: 'note', text: '没有识别出角色。可以先去「文件」页翻素材。' }));
       return wrap;
     }
     const grid = h('div', { class: 'chargrid' });
-    list.forEach((c) => {
-      const card = h('div', { class: 'charcard', onclick: () => { CHAR = c.id; render(); } },
-        h('div', { class: 'face' }),
-        h('div', { class: 'cname', text: c.name }),
-        h('div', { class: 'cmeta', text: c.images.length + ' 张图 · ' + c.lines.length + ' 句台词' }));
-      const face = $('.face', card);
-      if (c.images.length) {
-        urlOf(c.images[0]).then((u) => { const im = h('img', { src: u, alt: c.name }); face.append(im); }).catch(() => {});
-      } else {
-        face.append(h('div', { class: 'ph', text: c.name.slice(0, 1) }));
-      }
-      grid.append(card);
-    });
+    MODEL.chars.slice().sort((a, b) => b.lines.length - a.lines.length || b.images.length - a.images.length)
+      .forEach((c) => {
+        const card = h('div', { class: 'charcard', onclick: () => { CHAR = c.id; render(); } },
+          h('div', { class: 'face' }),
+          h('div', { class: 'cname', text: c.name }),
+          h('div', { class: 'cmeta', text: c.images.length + ' 张图 · ' + c.lines.length + ' 句台词' }));
+        const face = $('.face', card);
+        if (c.images.length) {
+          previewOf(MODEL.records[c.images[0]]).then((p) => {
+            if (p.url) face.append(h('img', { src: p.url, alt: c.name }));
+            else face.append(h('div', { class: 'ph', text: c.name.slice(0, 1) }));
+          }).catch(() => face.append(h('div', { class: 'ph', text: c.name.slice(0, 1) })));
+        } else {
+          face.append(h('div', { class: 'ph', text: c.name.slice(0, 1) }));
+        }
+        grid.append(card);
+      });
     wrap.append(grid);
     return wrap;
   }
@@ -1027,125 +1157,105 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
   function viewCharDetail(id) {
     const c = MODEL.charById[id];
     const wrap = h('div', { class: 'view' });
-    wrap.append(h('button', { class: 'back', text: '← 返回角色列表', onclick: () => { CHAR = null; render(); } }));
+    wrap.append(h('button', { class: 'back', text: '← 返回', onclick: () => { CHAR = null; render(); } }));
     wrap.append(h('h1', { class: 'charname' }, c.name, h('span', { class: 'dim', text: '  #' + c.tag })));
-    wrap.append(h('p', { class: 'dim', text: c.images.length + ' 张立绘 / 素材 · ' + c.lines.length + ' 句台词 · 出现在 ' + c.labels.size + ' 个剧情段' }));
-
+    wrap.append(h('p', { class: 'dim', text: c.images.length + ' 张素材 · ' + c.lines.length + ' 句台词 · ' + c.labels.size + ' 个剧情段' }));
     if (c.images.length) {
-      wrap.append(h('h2', null, '立绘与图片'));
-      wrap.append(mediaGrid(c.images));
+      wrap.append(h('h2', null, '素材'));
+      const grid = h('div', { class: 'grid' });
+      c.images.forEach((i) => grid.append(imageCard(MODEL.records[i])));
+      wrap.append(grid);
     }
     if (c.cg.length) {
       wrap.append(h('h2', null, '相关 CG'));
-      wrap.append(mediaGrid(c.cg));
-    }
-    if (c.videos.length) {
-      wrap.append(h('h2', null, '相关视频'));
-      wrap.append(mediaGrid(c.videos));
+      const grid = h('div', { class: 'grid' });
+      c.cg.forEach((i) => grid.append(imageCard(MODEL.records[i])));
+      wrap.append(grid);
     }
     if (c.lines.length) {
       wrap.append(h('h2', null, '台词'));
       const box = h('div', { class: 'lines' });
-      c.lines.slice(0, 300).forEach((idx) => {
-        const ln = MODEL.lines[idx];
+      c.lines.slice(0, 300).forEach((i) => {
+        const ln = MODEL.lines[i];
         box.append(h('div', { class: 'line' },
-          h('span', { class: 'who', text: ln.label || '—' }),
-          h('span', { text: ln.text })));
+          h('span', { class: 'who', text: ln.label || '—' }), h('span', { text: ln.text })));
       });
       wrap.append(box);
-      if (c.lines.length > 300) wrap.append(h('p', { class: 'dim', text: '只显示前 300 句，完整内容见「剧情」页。' }));
     }
     return wrap;
   }
 
-  function viewMedia() {
-    const wrap = h('div', { class: 'view' });
-    const chips = h('div', { class: 'chips' });
-    let cur = MODEL.groups[0] ? MODEL.groups[0].id : null;
-    const holder = h('div');
-    const paint = () => {
-      chips.innerHTML = '';
-      MODEL.groups.forEach((g) => chips.append(h('button', {
-        class: 'chip' + (g.id === cur ? ' on' : ''),
-        onclick: () => { cur = g.id; paint(); },
-      }, g.label + ' ' + g.items.length)));
-      const g = MODEL.groups.find((x) => x.id === cur);
-      holder.innerHTML = '';
-      if (g) holder.append(mediaGrid(g.items));
-    };
-    wrap.append(chips, holder);
-    paint();
-    return wrap;
-  }
-
+  /* ------------------------------------------------ 剧情页 */
   function viewStory() {
     const wrap = h('div', { class: 'view' });
     if (!MODEL.lines.length) {
-      wrap.append(h('div', { class: 'note', text: '没有解析到剧情文本。.rpyc 解析失败时这里会为空，素材与角色分组不受影响。' }));
+      wrap.append(h('div', { class: 'note', text: '没有解析到台词。可以先在「文件」页看素材。' }));
       return wrap;
     }
     let who = null;
-    let q = '';
     const chips = h('div', { class: 'chips' });
     const list = h('div', { class: 'story' });
-    let shown = 400;
 
     const paint = () => {
       chips.innerHTML = '';
-      chips.append(h('button', { class: 'chip' + (who === null ? ' on' : ''), onclick: () => { who = null; shown = 400; paint(); } }, '全部'));
+      chips.append(h('button', { class: 'chip' + (who === null ? ' on' : ''), onclick: () => { who = null; shown.story = 400; paint(); } }, '全部'));
       MODEL.chars.filter((c) => c.lines.length).slice(0, 40).forEach((c) => chips.append(h('button', {
-        class: 'chip' + (who === c.id ? ' on' : ''),
-        onclick: () => { who = c.id; shown = 400; paint(); },
+        class: 'chip' + (who === c.id ? ' on' : ''), onclick: () => { who = c.id; shown.story = 400; paint(); },
       }, c.name)));
       list.innerHTML = '';
-      let lastLabel = null;
-      let count = 0;
+      let last = null;
+      let n = 0;
       for (const ln of MODEL.lines) {
         if (who && ln.charId !== who) continue;
-        if (q && ln.text.toLowerCase().indexOf(q) < 0 && (ln.name || '').toLowerCase().indexOf(q) < 0) continue;
-        if (count >= shown) break;
-        if (ln.label && ln.label !== lastLabel) {
-          list.append(h('h3', { class: 'label', text: ln.label }));
-          lastLabel = ln.label;
-        }
+        if (QUERY && ln.text.toLowerCase().indexOf(QUERY) < 0 && (ln.name || '').toLowerCase().indexOf(QUERY) < 0) continue;
+        if (n >= shown.story) break;
+        if (ln.label && ln.label !== last) { list.append(h('h3', { class: 'label', text: ln.label })); last = ln.label; }
         list.append(h('div', { class: 'line' },
           h('span', { class: 'who' + (ln.charId ? '' : ' narr'), text: ln.name || '旁白' }),
           h('span', { text: ln.text })));
-        count += 1;
+        n += 1;
       }
-      if (count >= shown) {
-        list.append(h('button', { class: 'more', onclick: () => { shown += 400; paint(); } }, '加载更多'));
-      }
-      if (!count) list.append(h('div', { class: 'note', text: '没有匹配的台词。' }));
+      if (n >= shown.story) list.append(h('button', { class: 'more', onclick: () => { shown.story += 400; paint(); } }, '加载更多'));
+      if (!n) list.append(h('div', { class: 'note', text: '没有匹配的台词。' }));
     };
 
-    const search = h('input', { class: 'search', placeholder: '搜索台词或角色名…' });
-    search.addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); shown = 400; paint(); });
+    const search = h('input', { class: 'search', placeholder: '搜索台词或角色…' });
+    search.value = QUERY;
+    search.addEventListener('input', (e) => { QUERY = e.target.value.trim().toLowerCase(); shown.story = 400; paint(); });
     wrap.append(search, chips, list);
     paint();
     return wrap;
   }
 
-  /* ------------------------------------------------------------ 渲染 */
+  /* ------------------------------------------------ 渲染 */
   function render() {
-    document.body.classList.add('ready');
     $('#drop').hidden = true;
+    $('#loading').hidden = true;
     $('#tabs').hidden = false;
     $('#view').hidden = false;
     const s = MODEL.stats;
-    $('#stat').textContent = MODEL.rootName + ' · ' + s.chars + ' 角色 · ' + s.media + ' 素材 · ' + s.lines + ' 台词';
+    $('#stat').textContent = MODEL.rootName + ' · ' + s.total + ' 个文件 · ' + s.chars + ' 个角色 · ' + s.lines + ' 句台词';
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === TAB));
     const view = $('#view');
     view.innerHTML = '';
-    const fn = { overview: viewOverview, chars: viewChars, media: viewMedia, story: viewStory }[TAB];
-    view.append(fn());
+    view.append({ files: viewFiles, chars: viewChars, story: viewStory }[TAB]());
     view.scrollTop = 0;
   }
 
-  /* ------------------------------------------------------------ 载入 */
-  async function load(files) {
-    if (!files.length) { alert('没有拿到任何文件。请直接拖整个游戏文件夹。'); return; }
+  /* ------------------------------------------------ 载入 */
+  function fail(msg) {
+    $('#loading').hidden = true;
+    $('#err').hidden = false;
+    $('#err').textContent = msg;
+  }
+
+  async function loadFiles(files) {
+    if (!files || !files.length) {
+      fail('没有拿到文件。请拖入游戏文件夹（里面有 game 目录的那一层），或点「选择文件夹」。');
+      return;
+    }
     $('#drop').hidden = true;
+    $('#err').hidden = true;
     $('#loading').hidden = false;
     const bar = $('#progbar i');
     const stage = $('#stage');
@@ -1154,31 +1264,36 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
       bar.style.width = Math.round((frac || 0) * 100) + '%';
     };
     try {
-      MODEL = await window.Pipeline.buildModel(files, report);
-      report('完成', 1);
-      await new Promise((r) => setTimeout(r, 60));
-      $('#loading').hidden = true;
-      TAB = 'overview';
+      MODEL = await window.Inventory.build(files, report);
+      if (!MODEL.records.length) {
+        fail('这个文件夹里没有找到 game 目录，或者里面没有可浏览的文件。请选游戏根目录（含 game 子目录的那一层）。');
+        return;
+      }
+      TAB = 'files';
+      FILTER = 'all';
       CHAR = null;
+      QUERY = '';
       render();
     } catch (err) {
-      stage.textContent = '出错了：' + (err && err.message ? err.message : err);
       console.error(err);
-      $('#loading').append(h('button', { class: 'btn', text: '重新来过', onclick: () => location.reload() }));
+      fail('解析失败：' + (err && err.message ? err.message : err));
     }
   }
 
   function wire() {
     const drop = $('#drop');
     ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
-      e.preventDefault(); drop.classList.add('over');
+      e.preventDefault(); e.stopPropagation(); drop.classList.add('over');
     }));
     ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
-      e.preventDefault(); drop.classList.remove('over');
+      e.preventDefault(); e.stopPropagation(); drop.classList.remove('over');
     }));
-    drop.addEventListener('drop', async (e) => {
-      const files = await filesFromDrop(e.dataTransfer);
-      load(files);
+    drop.addEventListener('drop', (e) => {
+      let snap;
+      try { snap = snapshot(e.dataTransfer); } catch (err) { fail('拖拽读取失败，请改用「选择文件夹」'); return; }
+      collect(snap).then(loadFiles).catch((err) => {
+        fail('拖拽读取失败：' + (err.message || err) + '。请改用「选择文件夹」。');
+      });
     });
 
     const pick = document.createElement('input');
@@ -1190,23 +1305,40 @@ h3{font-size:13px;margin:16px 0 8px;color:var(--dim);font-weight:600}
     pick.addEventListener('change', () => {
       const out = [];
       for (const f of pick.files) out.push({ path: f.webkitRelativePath || f.name, file: f });
-      load(out);
+      loadFiles(out);
     });
     $('#pick').addEventListener('click', () => pick.click());
+    $('#pick-file').addEventListener('click', () => {
+      const one = document.createElement('input');
+      one.type = 'file';
+      one.multiple = true;
+      one.addEventListener('change', () => {
+        const out = [];
+        for (const f of one.files) out.push({ path: f.name, file: f });
+        loadFiles(out);
+      });
+      one.click();
+    });
 
     document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
-      TAB = b.dataset.t; CHAR = null; render();
+      TAB = b.dataset.t;
+      CHAR = null;
+      QUERY = '';
+      render();
     }));
     $('#reset').addEventListener('click', () => location.reload());
-
     window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', (e) => e.preventDefault());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const lb = document.querySelector('.lb');
+        if (lb) lb.remove();
+      }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', wire);
-
-  /* 供自动化测试/命令行复用 */
-  window.RenApp = { load: load, filesFromDrop: filesFromDrop, urlOf: urlOf };
+  window.RenApp = { load: loadFiles };
 })();
 
 </script>

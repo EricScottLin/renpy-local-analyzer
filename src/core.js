@@ -108,7 +108,12 @@
         if (/(^|\.)set$/.test(name)) return new Set(list[0] || []);
         if (/(^|\.)frozenset$/.test(name)) return new Set(list[0] || []);
         if (/OrderedDict$/.test(name)) return new Map(list[0] || []);
-        if (/_reconstructor$/.test(name)) return new Stub(list[0] && list[0].__global__, []);
+        if (/_reconstructor$/.test(name)) {
+          const base = list[1] && list[1].__global__;
+          if (list.length >= 3 && /(^|\.)(str|unicode)$/.test(base || '') && typeof list[2] === 'string') return list[2];
+          if (list.length >= 3 && /(^|\.)(int|long|float)$/.test(base || '') && typeof list[2] === 'number') return list[2];
+          return new Stub(list[0] && list[0].__global__, []);
+        }
         if (/_codecs\.encode$/.test(name)) return list[0];
         if (/(^|\.)dict$/.test(name)) return new Map(list[0] || []);
         if (/(^|\.)list$/.test(name)) return (list[0] || []).slice();
@@ -452,5 +457,69 @@
     return res;
   }
 
-  g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate };
+
+  /* ---------------- RPG Maker MV/MZ 加密素材 ---------------- */
+  function decryptRpgMaker(bytes, keyHex) {
+    if (!keyHex || keyHex.length < 2) return null;
+    const key = new Uint8Array(keyHex.length / 2);
+    for (let i = 0; i < key.length; i += 1) key[i] = parseInt(keyHex.substr(i * 2, 2), 16);
+    if (!key.length) return null;
+    const out = new Uint8Array(bytes.length);
+    out.set(bytes);
+    for (let i = 16; i < out.length; i += 1) out[i] ^= key[(i - 16) % key.length];
+    return out;
+  }
+
+  /* 文本解码：先 UTF-8，替换符过多再试 GBK */
+  function decodeText(bytes) {
+    let s = utf8.decode(bytes);
+    const bad = (s.match(/\uFFFD/g) || []).length;
+    if (bad > 8 && bad > s.length * 0.01) {
+      try {
+        const gbk = new TextDecoder('gbk');
+        const s2 = gbk.decode(bytes);
+        if ((s2.match(/\uFFFD/g) || []).length < bad) s = s2;
+      } catch (e) { /* 浏览器不支持 gbk 就保持 UTF-8 */ }
+    }
+    return s;
+  }
+
+  /* ---------------- .rpyc：RENPY RPC2 容器 + zlib + pickle ---------------- */
+  const latin1d = new TextDecoder('latin1');
+  function u32at(b, p) {
+    return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0;
+  }
+  async function tryInflate(bytes) {
+    try { return await inflate(bytes); } catch (e) { return null; }
+  }
+
+  async function loadRpyc(bytes) {
+    const head = latin1d.decode(bytes.subarray(0, 10));
+    let payload = null;
+    if (head === 'RENPY RPC2') {
+      let p = 10;
+      const slots = {};
+      while (p + 12 <= bytes.length) {
+        const slot = u32at(bytes, p);
+        const start = u32at(bytes, p + 4);
+        const len = u32at(bytes, p + 8);
+        p += 12;
+        if (slot === 0) break;
+        if (start + len <= bytes.length) slots[slot] = bytes.subarray(start, start + len);
+      }
+      payload = slots[1] || slots[2] || slots[3] || null;
+      if (!payload) throw new Error('RPC2 容器里没有数据槽');
+    } else {
+      payload = bytes;
+    }
+    const inflated = await tryInflate(payload);
+    for (const cand of [inflated, payload]) {
+      if (!cand || !cand.length) continue;
+      try { return loads(cand); } catch (e) { /* 换一种再试 */ }
+    }
+    throw new Error('不是有效的 RPC2 / pickle 数据');
+  }
+
+  g.RenCore = { loads, readArchive, readEntry, analyzeScript, analyzeRpySource, cleanText, inflate,
+    loadRpyc, decryptRpgMaker, decodeText };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -2,7 +2,7 @@ import base64, pathlib, sys
 from playwright.sync_api import sync_playwright
 
 root = pathlib.Path(__file__).resolve().parent.parent
-html = (root / 'dist' / 'RenPy本地素材分析器.html').resolve().as_uri()
+html = (root / 'dist' / '游戏素材浏览器.html').resolve().as_uri()
 game = pathlib.Path('/tmp/playgame/MyGame/game')
 
 files = []
